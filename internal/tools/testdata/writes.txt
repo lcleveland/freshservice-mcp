@@ -32,6 +32,7 @@ DELETE /api/v2/journeys/requests/{}  # Journeys: delete: Delete a Journey Reques
 DELETE /api/v2/locations/{}  # Locations: delete: Delete a Location
 DELETE /api/v2/maintenance-windows/{}/status/pages/{}/maintenances/{}  # Status page: delete: Delete a maintenance from a maintenance window
 DELETE /api/v2/maintenance-windows/{}/status/pages/{}/maintenances/{}/updates/{}  # Status page: delete: Delete a maintenance update from a maintenance window
+DELETE /api/v2/maintenance_windows/{}  # Maintenance Windows: delete: Delete a Maintenance Window
 DELETE /api/v2/objects/{}/records/{}  # Custom objects: delete: Delete Custom Object Record
 DELETE /api/v2/oncall/ws/{}/schedules/{}  # On-call management: delete: Delete a schedule
 DELETE /api/v2/oncall/ws/{}/schedules/{}/escalation-policies/{}  # On-call management: delete: Delete an escalation policy
@@ -111,6 +112,7 @@ POST /api/v2/journeys/requests  # Journeys: write: Create a Journey Request
 POST /api/v2/locations  # Locations: write: Create a Location
 POST /api/v2/maintenance-windows/{}/status/pages/{}/maintenances  # Status page: write: Create a maintenance from a maintenance window
 POST /api/v2/maintenance-windows/{}/status/pages/{}/maintenances/{}/updates  # Status page: write: Create a maintenance update from a maintenance window
+POST /api/v2/maintenance_windows  # Maintenance Windows: write: Create a Maintenance Window
 POST /api/v2/objects/{}/records  # Custom objects: write: Create new Custom Object Record
 POST /api/v2/offboarding_requests  # Employee offboarding: write: Create an Offboarding Request
 POST /api/v2/onboarding_requests  # Employee onboarding: write: Create an Onboarding Request
@@ -215,6 +217,7 @@ PUT /api/v2/journeys/requests/{}/cancel  # Journeys: write: Cancel a Journey Req
 PUT /api/v2/locations/{}  # Locations: write: Update a Location
 PUT /api/v2/maintenance-windows/{}/status/pages/{}/maintenances/{}  # Status page: write: Update a maintenance from a maintenance window
 PUT /api/v2/maintenance-windows/{}/status/pages/{}/maintenances/{}/updates/{}  # Status page: write: Update a maintenance update from a maintenance window
+PUT /api/v2/maintenance_windows/{}  # Maintenance Windows: write: Update a Maintenance Window
 PUT /api/v2/objects/{}/records/{}  # Custom objects: write: Update Custom Object Record
 PUT /api/v2/oncall/ws/{}/schedules/{}  # On-call management: write: Update a schedule
 PUT /api/v2/oncall/ws/{}/schedules/{}/escalation-policies/reorder  # On-call management: write: Reorder an escalation policy

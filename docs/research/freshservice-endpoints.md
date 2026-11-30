@@ -7,6 +7,15 @@ Research for #2 (part of #1, blocks #5 and #7). Researched 2026-10-01.
 - **[S1] Freshservice API v2 reference**, https://api.freshservice.com/ (one single-page HTML document, fetched 2026-10-01, latest changelog entry "September 2026"). This is the only source for every module, method, path, OAuth scope, product tag and field list below. Each operation links to its anchor in [S1].
 - Paths and counts were pulled out of [S1]'s HTML mechanically: each `<h2>` section, its `api-request-url` block(s), its `api-oauth-scope` block and its `api-mode-tag` product badges. Where the path shown in the heading block disagrees with the section's own curl sample, the curl sample was used and the row is listed under "Doc errata".
 
+### November 2026 changelog review (2026-11-30)
+
+[S1] re-read for its November 2026 changelog. Counts and tables above predate it except where noted; the review adds 5 operations (2 reads, 2 writes, 1 delete).
+
+- **Rate-limit headers** [S1 "Rate limit"]: responses now also carry `X-RateLimit-Account-{Total,Used,Remaining,Window-Start-At,Window-End-At,Label}` and, only on APIs with a sublimit, `X-RateLimit-Sublimit-*` with the same suffixes (label names the rule, e.g. `GET_STARTS_WITH_TICKETS`). Window times are ISO 8601 UTC; `Used` includes the current request. `X-RateLimit-Total`, `-Remaining`, `-Used-CurrentRequest` and `Retry-After` are unchanged. `freshservice_status` reports both sets.
+- **Change notes**: [Create a Note](https://api.freshservice.com/#create_change_note) on a change "now accepts an optional **private** boolean attribute to control whether a change note is private or public." Changes only; problem and release notes are unchanged.
+- **Maintenance Windows** (new section, inventory below): CRUD under `/api/v2/maintenance_windows` (underscore), distinct from the status page's hyphenated `/maintenance-windows/...` paths. Body: `name`, `description`, `start_date`, `start_time`, `end_date`, `end_time`, `workspace_id`, `alert_suppression`; create without `workspace_id` may leave the window inaccessible. A change links a window by its id (the change's `maintenance_window` field). The fetched copy of [S1] was cut off before this section and the Changes section, so field types, the list's params and the response key are unverified (from the changelog and the issue brief only).
+- **ITAM Software** (software models, installations, lifecycle) was also introduced; not reviewed here.
+
 Claims marked **(inference)** are my own reasoning and are not documented. Check them against a sandbox before relying on them.
 
 ## Key findings
@@ -70,6 +79,7 @@ Claims marked **(inference)** are my own reasoning and are not documented. Check
 | Conversations | 6 | 1 | 3 | 2 |
 | Problems | 23 | 9 | 10 | 4 |
 | Changes | 31 | 12 | 15 | 4 |
+| Maintenance Windows (Nov 2026) | 5 | 2 | 2 | 1 |
 | Releases | 24 | 10 | 10 | 4 |
 | Change Advisory Boards (CABs) | 5 | 2 | 2 | 1 |
 | Workspaces / Clients | 7 | 4 | 2 | 1 |
@@ -298,7 +308,7 @@ Products: FS = Freshservice, FSBT = Freshservice for Business Teams, MSP = Fresh
 | [Cancel Approval Group In A Change Request](https://api.freshservice.com/#cancel_change_approval_groups) | `PUT` | `/api/v2/changes/[change_id]/approval-groups/[id]` | write | `freshservice.changes.edit` | FS |
 | [Update approval chain rule for a change](https://api.freshservice.com/#update_approval_chain_rule_change) | `PUT` | `/api/v2/changes/[change_id]/approval-chain-rule` | write | `freshservice.changes.edit` | FS |
 | ***Notes*** | | | | | |
-| [Create a Note](https://api.freshservice.com/#create_change_note) | `POST` | `/api/v2/changes/[id]/notes` | write | `freshservice.changes.notes.create` | FS |
+| [Create a Note](https://api.freshservice.com/#create_change_note) (optional `private` since Nov 2026) | `POST` | `/api/v2/changes/[id]/notes` | write | `freshservice.changes.notes.create` | FS |
 | [View a Note](https://api.freshservice.com/#view_a_change_note) | `GET` | `/api/v2/changes/[id]/notes/[id]` | read | `freshservice.changes.notes.view` | FS |
 | [View all Notes](https://api.freshservice.com/#view_all_change_notes) | `GET` | `/api/v2/changes/[id]/notes` | read | `freshservice.changes.notes.view` | FS |
 | [Update a Note](https://api.freshservice.com/#update_a_change_note) | `PUT` | `/api/v2/changes/[id]/notes/[id]` | write | `freshservice.changes.notes.edit` | FS |
@@ -315,6 +325,18 @@ Products: FS = Freshservice, FSBT = Freshservice for Business Teams, MSP = Fresh
 | [View all Tasks](https://api.freshservice.com/#view_all_change_tasks) | `GET` | `/api/v2/changes/[id]/tasks` | read | `freshservice.changes.tasks.view` | FS |
 | [Update a Task](https://api.freshservice.com/#update_a_change_task) | `PUT` | `/api/v2/changes/[id]/tasks/[id]` | write | `freshservice.changes.tasks.edit` | FS |
 | [Delete a Task](https://api.freshservice.com/#delete_a_change_task) | `DELETE` | `/api/v2/changes/[id]/tasks/[id]` | delete | `freshservice.changes.tasks.delete` | FS |
+
+### Maintenance Windows
+
+Added in the November 2026 changelog review; OAuth scopes and product tags not read.
+
+| Operation | Method | Path | Class | OAuth scope | Products |
+|---|---|---|---|---|---|
+| [Create a Maintenance Window](https://api.freshservice.com/#create_maintenance_window) | `POST` | `/api/v2/maintenance_windows` | write | (not read) | (not read) |
+| [List all Maintenance Windows](https://api.freshservice.com/#list_all_maintenance_windows) | `GET` | `/api/v2/maintenance_windows` | read | (not read) | (not read) |
+| [View a Maintenance Window](https://api.freshservice.com/#view_a_maintenance_window) | `GET` | `/api/v2/maintenance_windows/[id]` | read | (not read) | (not read) |
+| [Update a Maintenance Window](https://api.freshservice.com/#update_a_maintenance_window) | `PUT` | `/api/v2/maintenance_windows/[id]` | write | (not read) | (not read) |
+| [Delete a Maintenance Window](https://api.freshservice.com/#delete_a_maintenance_window) | `DELETE` | `/api/v2/maintenance_windows/[id]` | delete | (not read) | (not read) |
 
 ### Releases
 

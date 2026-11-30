@@ -43,6 +43,21 @@ type RateLimit struct {
 	Remaining  int       `json:"remaining"`
 	UsedByLast int       `json:"used_by_last_request"`
 	Seen       time.Time `json:"seen"`
+	// From X-RateLimit-Account-* and, for calls under a sublimit (e.g.
+	// GET_STARTS_WITH_TICKETS), X-RateLimit-Sublimit-*; nil when not sent.
+	Account  *RateWindow `json:"account,omitempty"`
+	Sublimit *RateWindow `json:"sublimit,omitempty"`
+}
+
+// RateWindow is one X-RateLimit-{Account,Sublimit}-* set. Used includes the
+// current request; the window times are ISO 8601 UTC, kept as sent.
+type RateWindow struct {
+	Label       string `json:"label,omitempty"`
+	Total       int    `json:"total"`
+	Used        int    `json:"used"`
+	Remaining   int    `json:"remaining"`
+	WindowStart string `json:"window_start_at,omitempty"`
+	WindowEnd   string `json:"window_end_at,omitempty"`
 }
 
 // New builds a client. hc may be nil; its Timeout is the per-request timeout.
@@ -166,9 +181,24 @@ func (c *Client) noteRate(h http.Header) {
 	}
 	rem, _ := strconv.Atoi(h.Get("X-Ratelimit-Remaining"))
 	used, _ := strconv.Atoi(h.Get("X-Ratelimit-Used-CurrentRequest"))
+	r := RateLimit{Total: total, Remaining: rem, UsedByLast: used, Seen: time.Now(),
+		Account: rateWindow(h, "Account"), Sublimit: rateWindow(h, "Sublimit")}
 	c.mu.Lock()
-	c.rate = RateLimit{Total: total, Remaining: rem, UsedByLast: used, Seen: time.Now()}
+	c.rate = r
 	c.mu.Unlock()
+}
+
+// rateWindow reads X-RateLimit-<kind>-*; nil when its Total is absent.
+func rateWindow(h http.Header, kind string) *RateWindow {
+	p := "X-Ratelimit-" + kind + "-"
+	total, err := strconv.Atoi(h.Get(p + "Total"))
+	if err != nil {
+		return nil
+	}
+	used, _ := strconv.Atoi(h.Get(p + "Used"))
+	rem, _ := strconv.Atoi(h.Get(p + "Remaining"))
+	return &RateWindow{Label: h.Get(p + "Label"), Total: total, Used: used, Remaining: rem,
+		WindowStart: h.Get(p + "Window-Start-At"), WindowEnd: h.Get(p + "Window-End-At")}
 }
 
 // wait sleeps for Retry-After if given (capped at a minute: the limit is per

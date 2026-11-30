@@ -33,7 +33,7 @@ var readTools = []Tool{
 			{Action: "fields", Help: "problem form fields and their choices.", Path: "/api/v2/problem_form_fields", WS: WSOne},
 		}, append(itilChildren("/api/v2/problems"), summaries(View{Path: "/api/v2/problems", ScanPath: "/api/v2/problems", WS: WSAll})...)...)},
 	{Name: "freshservice_change", Group: "itil", Title: "Changes and CABs",
-		Description: "Change requests, their approvals, notes, tasks and time entries, and Change Advisory Boards. " +
+		Description: "Change requests, their approvals, notes, tasks and time entries, Change Advisory Boards, and maintenance windows. " +
 			"status: 1 Open, 2 Planning, 3 Awaiting Approval, 4 Pending Release, 5 Pending Review, 6 Closed. change_type: 1 Minor, 2 Standard, 3 Major, 4 Emergency. risk: 1 Low, 2 Medium, 3 High, 4 Very High.",
 		Views: append([]View{
 			{Action: "list", Help: "changes, newest first; params updated_since.", Path: "/api/v2/changes", List: true, Brief: changeBrief, WS: WSAll, AllNote: true},
@@ -46,6 +46,8 @@ var readTools = []Tool{
 			{Action: "approval_groups", Help: "approval groups of change id.", Path: "/api/v2/changes/{id}/approval-groups"},
 			{Action: "cabs", Help: "Change Advisory Boards.", Path: "/api/v2/cabs", List: true},
 			{Action: "cab", Help: "CAB id.", Path: "/api/v2/cabs/{id}"},
+			{Action: "maintenance_windows", Help: "maintenance windows (changes link one by its id); params workspace_id.", Path: "/api/v2/maintenance_windows", List: true},
+			{Action: "maintenance_window", Help: "maintenance window id.", Path: "/api/v2/maintenance_windows/{id}"},
 		}, append(itilChildren("/api/v2/changes"), summaries(View{Path: "/api/v2/changes", Filter: "query", ScanPath: "/api/v2/changes", WS: WSAll})...)...)},
 	{Name: "freshservice_release", Group: "itil", Title: "Releases and post-incident report templates",
 		Description: "Releases, with notes, tasks and time entries; and post-incident report (PIR) templates. release_type: 1 Minor, 2 Standard, 3 Major, 4 Emergency.",

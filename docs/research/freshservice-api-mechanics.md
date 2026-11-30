@@ -68,6 +68,8 @@ X-Ratelimit-Used-CurrentRequest: <credits this call consumed>
 X-Freshservice-Api-Version: latest=v2; requested=v2
 ```
 
+Since the November 2026 changelog, responses also carry `X-RateLimit-Account-{Total,Used,Remaining,Window-Start-At,Window-End-At,Label}`, and `X-RateLimit-Sublimit-*` (same suffixes) on APIs with a sublimit, whose label names the rule (e.g. `GET_STARTS_WITH_TICKETS`). Window times are ISO 8601 UTC. The headers above are unchanged.
+
 When the limit is exceeded, the API returns `HTTP 429` (text "Rate Limit Exceeded") with `Retry-After: <seconds>`. Freshservice sends `Retry-After` "only when the rate limit has been reached".
 
 Best practice, from Freshservice: queue calls on the client side, retry after the `Retry-After` time, cache data that rarely changes (such as the agent name to ID mapping), and reuse HTTP connections. [DOCS #best_practices]

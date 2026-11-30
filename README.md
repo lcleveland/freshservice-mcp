@@ -11,7 +11,7 @@ The server is read-only by default. Writes are turned on per **capability** (tic
 | Group | Tools |
 |---|---|
 | core (always on) | `freshservice_status` (connection, workspaces, asset API and rate-limit probe), `freshservice_api` (any documented `/api/v2/` route, capability-gated), `freshservice_workspace`, `freshservice_ticket` (incidents and service requests, conversations, tasks, time entries, approvals, CSAT, emails, attachment download up to 44 KiB as base64), `freshservice_requester` (+ requester groups), `freshservice_agent` (+ agent groups, roles, delegation, account audit log), `freshservice_lookup` (departments, locations, business hours, SLA policies, canned responses) |
-| itil | `freshservice_problem`, `freshservice_change` (+ CABs), `freshservice_release` (+ post-incident report templates) |
+| itil | `freshservice_problem`, `freshservice_change` (+ CABs, maintenance windows), `freshservice_release` (+ post-incident report templates) |
 | assets | `freshservice_asset` (classic or ITAM, detected; relationships, asset types, ITAM devices and cloud), `freshservice_software`, `freshservice_contract` (+ contract and PO attachment download), `freshservice_procurement` (vendors, products, purchase orders) |
 | knowledge | `freshservice_solution`, `freshservice_announcement` |
 | catalog | `freshservice_catalog`, `freshservice_onboarding` (+ offboarding) |
@@ -44,7 +44,7 @@ All are off by default. A disabled capability's actions are removed from the too
 |---|---|
 | `--allow-tickets` | ticket and service request create and update, child tickets, notes, tasks, time entries, approval requests (request, cancel, remind), requested items, move workspace, restore, catalog `place_request` |
 | `--allow-ticket-replies` | replies and email/Zoom collaboration: anything that emails a requester or a third party |
-| `--allow-itil` | problems, changes and releases (create, update, move, notes, tasks, time entries, restore), change approval management, CABs, major incident promote/demote, post-incident report templates |
+| `--allow-itil` | problems, changes and releases (create, update, move, notes, tasks, time entries, restore), change approval management, CABs, maintenance windows (create, update), major incident promote/demote, post-incident report templates |
 | `--allow-assets` | assets (classic and ITAM), components, CMDB relationships, asset types, software (+ installations and users), contracts, vendors, products, purchase orders |
 | `--allow-knowledge` | solution categories, folders and articles (create, update, publish, approval, restore), announcements |
 | `--allow-projects` | new-gen and legacy projects and tasks |

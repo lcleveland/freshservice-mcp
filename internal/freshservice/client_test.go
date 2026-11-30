@@ -35,8 +35,35 @@ func TestBasicAuthAndRateHeaders(t *testing.T) {
 	if _, err := c.Do(context.Background(), "GET", "/api/v2/tickets", nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	if r := c.Rate(); r.Total != 500 || r.Remaining != 498 || r.UsedByLast != 1 {
+	if r := c.Rate(); r.Total != 500 || r.Remaining != 498 || r.UsedByLast != 1 || r.Account != nil || r.Sublimit != nil {
 		t.Errorf("rate = %+v", r)
+	}
+}
+
+func TestAccountAndSublimitRateHeaders(t *testing.T) {
+	c := stub(t, func(w http.ResponseWriter, r *http.Request) {
+		for k, v := range map[string]string{
+			"X-RateLimit-Total": "500", "X-RateLimit-Remaining": "458", "X-RateLimit-Used-CurrentRequest": "1",
+			"X-RateLimit-Account-Total": "500", "X-RateLimit-Account-Used": "42", "X-RateLimit-Account-Remaining": "458",
+			"X-RateLimit-Account-Window-Start-At": "2026-10-26T07:10:00Z", "X-RateLimit-Account-Window-End-At": "2026-10-26T07:11:00Z",
+			"X-RateLimit-Account-Label":  "account",
+			"X-RateLimit-Sublimit-Total": "140", "X-RateLimit-Sublimit-Used": "3", "X-RateLimit-Sublimit-Remaining": "137",
+			"X-RateLimit-Sublimit-Label": "GET_STARTS_WITH_TICKETS",
+		} {
+			w.Header().Set(k, v)
+		}
+		io.WriteString(w, `{}`)
+	})
+	if _, err := c.Do(context.Background(), "GET", "/api/v2/tickets", nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	r := c.Rate()
+	want := RateWindow{Label: "account", Total: 500, Used: 42, Remaining: 458, WindowStart: "2026-10-26T07:10:00Z", WindowEnd: "2026-10-26T07:11:00Z"}
+	if r.Total != 500 || r.Account == nil || *r.Account != want {
+		t.Errorf("account = %+v", r.Account)
+	}
+	if s := r.Sublimit; s == nil || *s != (RateWindow{Label: "GET_STARTS_WITH_TICKETS", Total: 140, Used: 3, Remaining: 137}) {
+		t.Errorf("sublimit = %+v", s)
 	}
 }
 

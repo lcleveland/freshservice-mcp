@@ -86,6 +86,8 @@ GET /api/v2/locations/{}  # Locations: View a Location
 GET /api/v2/maintenance-windows/{}/status/pages/{}/maintenances/{}  # Status page: View a maintenance from a maintenance window
 GET /api/v2/maintenance-windows/{}/status/pages/{}/maintenances/{}/updates  # Status page: List all maintenance updates from a maintenance window
 GET /api/v2/maintenance-windows/{}/status/pages/{}/publishable-services  # Status page: Identify publishable services from a maintenance window
+GET /api/v2/maintenance_windows  # Maintenance Windows: List all Maintenance Windows
+GET /api/v2/maintenance_windows/{}  # Maintenance Windows: View a Maintenance Window
 GET /api/v2/objects  # Custom objects: View List of Custom Objects
 GET /api/v2/objects/{}  # Custom objects: Show a Custom Object
 GET /api/v2/objects/{}/records  # Custom objects: List all records of a Custom Object

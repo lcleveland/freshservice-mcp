@@ -9,7 +9,7 @@ func itilWrites(base, name string) []View {
 		{Action: "update", Help: "change " + name + " id; body holds only the fields to change.", Method: "PUT", Path: rec, Capability: "itil", Body: true},
 		{Action: "move_workspace", Help: "move " + name + " id to another workspace; body {workspace_id, group_id, agent_id}. confirm = its subject.", Method: "PUT",
 			Path: rec + "/move_workspace", Capability: "itil", Body: true, Require: []string{"workspace_id"}, Confirm: "subject", ConfirmPath: rec},
-		{Action: "create_note", Help: "add a note to " + name + " id; body {body, notify_emails}.", Method: "POST", Path: rec + "/notes", Capability: "itil", Body: true, Require: []string{"body"}},
+		{Action: "create_note", Help: "add a note to " + name + " id; body {body, notify_emails" + noteExtra[name] + "}.", Method: "POST", Path: rec + "/notes", Capability: "itil", Body: true, Require: []string{"body"}},
 		{Action: "update_note", Help: "change note params.note_id of " + name + " id.", Method: "PUT", Path: rec + "/notes/{note_id}", Capability: "itil", Body: true},
 		{Action: "create_task", Help: "add a task to " + name + " id; body {title, description, status, due_date, agent_id, group_id}.", Method: "POST",
 			Path: rec + "/tasks", Capability: "itil", Body: true, Require: []string{"title"}},
@@ -19,6 +19,9 @@ func itilWrites(base, name string) []View {
 		{Action: "update_time_entry", Help: "change time entry params.time_entry_id of " + name + " id.", Method: "PUT", Path: rec + "/time_entries/{time_entry_id}", Capability: "itil", Body: true},
 	}
 }
+
+// noteExtra is the note body fields only some modules take (Nov 2026: change notes).
+var noteExtra = map[string]string{"change": ", private (true: private, false: public)"}
 
 // statusPublish is a status page write: it is public, so confirm names the
 // ticket or change it publishes from.
@@ -42,6 +45,10 @@ var moreWrites = map[string][]View{
 			Path: "/api/v2/changes/{id}/approvals/{approval_id}/remind", Capability: "itil"},
 		View{Action: "create_cab", Help: "create a Change Advisory Board; body {name, description, members}.", Method: "POST", Path: "/api/v2/cabs", Capability: "itil", Body: true, Require: []string{"name"}},
 		View{Action: "update_cab", Help: "change CAB id.", Method: "PATCH", Path: "/api/v2/cabs/{id}", Capability: "itil", Body: true},
+		View{Action: "create_maintenance_window", Help: "create a maintenance window in workspace (without one it may be inaccessible); body {name, description, start_date, start_time, end_date, end_time, alert_suppression}; dates YYYY-MM-DD, times HH:MM 24-hour. " +
+			"Link it to a change by passing its id on change create or update.", Method: "POST", Path: "/api/v2/maintenance_windows", Capability: "itil", Body: true, Require: []string{"name", "start_date", "start_time", "end_date", "end_time"}, Create: true, WS: WSOne},
+		View{Action: "update_maintenance_window", Help: "change maintenance window id; body holds the fields to change plus its workspace_id (without it the window may become inaccessible); dates YYYY-MM-DD, times HH:MM 24-hour.", Method: "PUT",
+			Path: "/api/v2/maintenance_windows/{id}", Capability: "itil", Body: true, Require: []string{"workspace_id"}},
 	),
 	"freshservice_release": append(itilWrites("/api/v2/releases", "release"),
 		View{Action: "restore", Help: "restore deleted release id from trash.", Method: "PUT", Path: "/api/v2/releases/{id}/restore", Capability: "itil"},
