@@ -55,56 +55,65 @@ func registerGeneric(s *mcp.Server, d Deps) error {
 		Description: desc,
 		InputSchema: schema,
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: len(on) == 0, DestructiveHint: new(false), OpenWorldHint: new(true)},
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in APIInput) (*mcp.CallToolResult, any, error) {
-		out, err := d.generic(ctx, in)
-		return nil, out, err
+	}, func(ctx context.Context, req *mcp.CallToolRequest, in APIInput) (*mcp.CallToolResult, any, error) {
+		return d.generic(ctx, req, in)
 	})
 	return nil
 }
 
-func (d Deps) generic(ctx context.Context, in APIInput) (any, error) {
+func (d Deps) generic(ctx context.Context, req *mcp.CallToolRequest, in APIInput) (*mcp.CallToolResult, any, error) {
+	out, ask, err := d.genericCall(ctx, req, in)
+	return ask, out, err
+}
+
+func (d Deps) genericCall(ctx context.Context, req *mcp.CallToolRequest, in APIInput) (any, *mcp.CallToolResult, error) {
 	method := strings.ToUpper(strings.TrimSpace(in.Method))
 	path := strings.TrimRight(strings.TrimSpace(in.Path), "/")
 	if !strings.HasPrefix(path, "/api/v2/") || strings.Contains(path, "..") || strings.ContainsAny(path, "?#") {
-		return nil, errors.New("path must be an /api/v2/ path without a query string (put query params in params)")
+		return nil, nil, errors.New("path must be an /api/v2/ path without a query string (put query params in params)")
 	}
 	q, err := toValues(in.Params)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if method == http.MethodGet {
 		routes := d.routes()
 		i := slices.IndexFunc(routes, func(v View) bool { return v.method() == "GET" && matches(v.Path, path) })
 		if i < 0 {
-			return nil, fmt.Errorf("GET %s is not a documented read route", path)
+			return nil, nil, fmt.Errorf("GET %s is not a documented read route", path)
 		}
 		resp, err := d.Client.Do(ctx, method, path, q, nil)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if routes[i].Binary {
-			return file(resp), nil
+			return file(resp), nil, nil
 		}
 		out, err := resp.Decode()
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		return capBytes(unwrap(out)), nil
+		return capBytes(unwrap(out)), nil, nil
 	}
 	if method == http.MethodDelete {
-		return nil, errors.New("DELETE is refused by freshservice_api; ticket trash and user deactivation are actions on the curated tools, under the soft-delete capability")
+		return nil, nil, errors.New("DELETE is refused by freshservice_api; ticket trash and user deactivation are actions on the curated tools, under the soft-delete capability")
 	}
 	for _, v := range d.routes() {
 		if !v.write() || v.method() != method || !matches(v.Path, path) || !fixedParams(v, q) {
 			continue
 		}
 		if !d.Config.Allow[v.Capability] {
-			return nil, fmt.Errorf("%s %s needs the %s capability, which is disabled by the operator", method, path, v.Capability)
+			return nil, nil, fmt.Errorf("%s %s needs the %s capability, which is disabled by the operator", method, path, v.Capability)
 		}
-		in2 := Input{Body: in.Body, Reason: in.Reason, Confirm: in.Confirm, Workspace: in.Workspace}
-		return d.writeAt(ctx, "freshservice_api", v, in2, path, q, matchVars(v.Path, path))
+		in2 := Input{Body: in.Body, Reason: in.Reason, Confirm: in.Confirm, Workspace: in.Workspace, ID: path}
+		if ask, err := d.askFirst(req, "freshservice_api", v, in2); ask != nil || err != nil {
+			return nil, ask, err
+		}
+		in2.ID = nil
+		out, err := d.writeAt(ctx, "freshservice_api", v, in2, path, q, matchVars(v.Path, path))
+		return out, nil, err
 	}
-	return nil, fmt.Errorf("%s %s is not a documented write route this server allows; it may be admin-only or a delete", method, path)
+	return nil, nil, fmt.Errorf("%s %s is not a documented write route this server allows; it may be admin-only or a delete", method, path)
 }
 
 // routes is every view with its asset path expanded both ways, so the raw

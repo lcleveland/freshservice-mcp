@@ -75,6 +75,13 @@ GET /api/v2/itam/physical-subtypes/{}  # ITAM physical subtypes, devices, cloud:
 GET /api/v2/itam/resource_relationships  # ITAM physical subtypes, devices, cloud: View list of all cloud resource relationships
 GET /api/v2/itam/resources  # ITAM physical subtypes, devices, cloud: View list of all cloud resources
 GET /api/v2/itam/resources/{}  # ITAM physical subtypes, devices, cloud: View a cloud resource
+GET /api/v2/itam/software_installations  # ITAM software (Freshservice IT Asset Management): List all software installations
+GET /api/v2/itam/software_installations/{}  # ITAM software (Freshservice IT Asset Management): Get a software installation
+GET /api/v2/itam/software_lifecycles  # ITAM software (Freshservice IT Asset Management): List all software lifecycles
+GET /api/v2/itam/software_models  # ITAM software (Freshservice IT Asset Management): List all software models
+GET /api/v2/itam/software_models/license_keys  # ITAM software (Freshservice IT Asset Management): List all license keys
+GET /api/v2/itam/software_models/license_keys/{}  # ITAM software (Freshservice IT Asset Management): Get a license key
+GET /api/v2/itam/software_models/{}  # ITAM software (Freshservice IT Asset Management): Get a software model
 GET /api/v2/itil_attachments/{}  # Attachments: Download Purchase order and Contracts Attachment
 GET /api/v2/journeys/configs  # Journeys: View List of Published Journeys Configs
 GET /api/v2/journeys/configs/{}/data-fields  # Journeys: View Journey Initiator Config Form Fields
@@ -215,7 +222,7 @@ GET /api/v2/vendors/{}  # Vendors: View a Vendor
 GET /api/v2/workspace_form_fields  # Workspaces / Clients: List All Client Fields
 GET /api/v2/workspaces  # Workspaces / Clients: Filter Clients
 GET /api/v2/workspaces/{}  # Workspaces / Clients: View a Workspace / Client
-POST /api/v2/audit_logs  # Audit logs: List Audit Logs
 POST /api/v2/audit_log/export  # Audit logs: Audit Log Export
+POST /api/v2/audit_logs  # Audit logs: List Audit Logs
 POST /api/v2/journeys/requests/view  # Journeys: Filter Journey Requests
 POST /api/v2/post-incident-reports/templates/{}/export  # Post-incident report templates: Export the post-incident report template

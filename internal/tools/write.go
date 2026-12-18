@@ -80,6 +80,12 @@ func (d Deps) writeAt(ctx context.Context, tool string, v View, in Input, path s
 	if body != nil {
 		send = body
 	}
+	if v.Array != "" {
+		if _, ok := body[v.Array].([]any); !ok {
+			return nil, fmt.Errorf("body needs %s as a JSON array", v.Array)
+		}
+		send = body[v.Array]
+	}
 	resp, err := d.Client.Do(ctx, v.method(), path, q, send)
 	audit := []any{"tool", tool, "action", v.Action, "capability", v.Capability, "method", v.method(), "path", path, "reason", reason}
 	if err != nil {

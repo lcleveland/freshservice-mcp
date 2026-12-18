@@ -12,7 +12,7 @@ The server is read-only by default. Writes are turned on per **capability** (tic
 |---|---|
 | core (always on) | `freshservice_status` (connection, workspaces, asset API and rate-limit probe), `freshservice_api` (any documented `/api/v2/` route, capability-gated), `freshservice_workspace`, `freshservice_ticket` (incidents and service requests, conversations, tasks, time entries, approvals, CSAT, emails, attachment download up to 44 KiB as base64), `freshservice_requester` (+ requester groups), `freshservice_agent` (+ agent groups, roles, delegation, account audit log), `freshservice_lookup` (departments, locations, business hours, SLA policies, canned responses) |
 | itil | `freshservice_problem`, `freshservice_change` (+ CABs, maintenance windows), `freshservice_release` (+ post-incident report templates) |
-| assets | `freshservice_asset` (classic or ITAM, detected; relationships, asset types, ITAM devices and cloud), `freshservice_software`, `freshservice_contract` (+ contract and PO attachment download), `freshservice_procurement` (vendors, products, purchase orders) |
+| assets | `freshservice_asset` (classic or ITAM, detected; relationships, asset types, ITAM devices and cloud), `freshservice_software` (+ ITAM software models, license keys, installations and lifecycles), `freshservice_contract` (+ contract and PO attachment download), `freshservice_procurement` (vendors, products, purchase orders) |
 | knowledge | `freshservice_solution`, `freshservice_announcement` |
 | catalog | `freshservice_catalog`, `freshservice_onboarding` (+ offboarding) |
 | projects | `freshservice_project` (new-gen `/pm` and legacy) |
@@ -45,7 +45,7 @@ All are off by default. A disabled capability's actions are removed from the too
 | `--allow-tickets` | ticket and service request create and update, child tickets, notes, tasks, time entries, approval requests (request, cancel, remind), requested items, move workspace, restore, catalog `place_request` |
 | `--allow-ticket-replies` | replies and email/Zoom collaboration: anything that emails a requester or a third party |
 | `--allow-itil` | problems, changes and releases (create, update, move, notes, tasks, time entries, restore), change approval management, CABs, maintenance windows (create, update), major incident promote/demote, post-incident report templates |
-| `--allow-assets` | assets (classic and ITAM), components, CMDB relationships, asset types, software (+ installations and users), contracts, vendors, products, purchase orders |
+| `--allow-assets` | assets (classic and ITAM), components, CMDB relationships, asset types, software (+ installations and users, and the ITAM software upserts), contracts, vendors, products, purchase orders |
 | `--allow-knowledge` | solution categories, folders and articles (create, update, publish, approval, restore), announcements |
 | `--allow-projects` | new-gen and legacy projects and tasks |
 | `--allow-people` | requesters (create, update, merge, reactivate), requester groups and membership, departments, locations, onboarding and offboarding requests |
@@ -62,6 +62,7 @@ Why capabilities rather than create/update/delete flags: Freshservice's HTTP ver
 **Write safety:**
 - Every write requires `reason`, which goes to the audit log (slog, stderr) with the tool, action, path and status.
 - `confirm` must equal the record's subject or name for: move workspace, requester merge, ticket trash, user deactivation and agent/requester conversion (email), an agent update carrying `roles`, a ticket update carrying `assets`, contract approve/reject, and every status page publish. A mismatch fails before anything is sent.
+- Replies and email collaboration (`ticket-replies`) and soft deletes ask the person first, through MCP elicitation, when the client supports it: the write is sent only if they accept. A client without elicitation gets `reason` and `confirm` alone, as before. This works on both MCP protocol versions (multi round-trip requests on 2026-07-28, a server-sent elicitation before it), so the stateful HTTP transport stays.
 - Writes act as the API key's agent and are never retried automatically: Freshservice writes have no idempotency key, so a retried reply is a second email.
 - `freshservice_api` routes every write through the same table as the curated tools, refuses routes it does not know and refuses `DELETE`. A test checks every documented write is either mapped to exactly one capability or refused with a reason.
 

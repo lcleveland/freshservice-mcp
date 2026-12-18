@@ -95,7 +95,8 @@ var readTools = []Tool{
 			{Action: "cloud_infrastructures", Help: "ITAM cloud infrastructure details.", Path: "/api/v2/itam/cloud_infrastructures"},
 		}, summaries(View{Path: "{assets}", Filter: "filter", ScanPath: "{assets}", WS: WSAll})...)},
 	{Name: "freshservice_software", Group: "assets", Title: "Software",
-		Description: "Software applications discovered or managed in Freshservice, with installations, licenses and users.",
+		Description: "Software applications discovered or managed in Freshservice, with installations, licenses and users. " +
+			"itam_* actions are Freshservice IT Asset Management only (accounts that signed up after 2026-03-31; freshservice_status shows asset_api itam); classic accounts get 404 from them.",
 		Views: []View{
 			{Action: "list", Help: "software applications.", Path: "/api/v2/applications", List: true, WS: WSAll},
 			{Action: "get", Help: "software id.", Path: "/api/v2/applications/{id}"},
@@ -104,6 +105,13 @@ var readTools = []Tool{
 			{Action: "relationships", Help: "relationships of software id.", Path: "/api/v2/applications/{id}/relationships", List: true},
 			{Action: "users", Help: "users of software id.", Path: "/api/v2/applications/{id}/users", List: true},
 			{Action: "user", Help: "software user params.user_id of software id.", Path: "/api/v2/applications/{id}/users/{user_id}"},
+			{Action: "itam_models", Help: "ITAM software models; params name, vendor, category, software_type, licensing_model (exact, case-insensitive).", Path: "/api/v2/itam/software_models", List: true},
+			{Action: "itam_model", Help: "ITAM software model id; params include_cols.", Path: "/api/v2/itam/software_models/{id}"},
+			{Action: "itam_license_keys", Help: "ITAM license keys; params software_name or software_id.", Path: "/api/v2/itam/software_models/license_keys", List: true},
+			{Action: "itam_license_key", Help: "ITAM license key id.", Path: "/api/v2/itam/software_models/license_keys/{id}"},
+			{Action: "itam_installations", Help: "ITAM software installations; params device_id or device, software_id or software, workspace and end user filters.", Path: "/api/v2/itam/software_installations", List: true},
+			{Action: "itam_installation", Help: "ITAM software installation id; params include_cols.", Path: "/api/v2/itam/software_installations/{id}"},
+			{Action: "itam_lifecycles", Help: "ITAM end-of-life and end-of-support dates per software version (one unpaged array).", Path: "/api/v2/itam/software_lifecycles"},
 		}},
 	{Name: "freshservice_contract", Group: "assets", Title: "Contracts",
 		Description: "Contracts (lease, maintenance, software license, warranty) and the assets they cover.",

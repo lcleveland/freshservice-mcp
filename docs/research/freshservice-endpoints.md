@@ -14,7 +14,16 @@ Research for #2 (part of #1, blocks #5 and #7). Researched 2026-10-01.
 - **Rate-limit headers** [S1 "Rate limit"]: responses now also carry `X-RateLimit-Account-{Total,Used,Remaining,Window-Start-At,Window-End-At,Label}` and, only on APIs with a sublimit, `X-RateLimit-Sublimit-*` with the same suffixes (label names the rule, e.g. `GET_STARTS_WITH_TICKETS`). Window times are ISO 8601 UTC; `Used` includes the current request. `X-RateLimit-Total`, `-Remaining`, `-Used-CurrentRequest` and `Retry-After` are unchanged. `freshservice_status` reports both sets.
 - **Change notes**: [Create a Note](https://api.freshservice.com/#create_change_note) on a change "now accepts an optional **private** boolean attribute to control whether a change note is private or public." Changes only; problem and release notes are unchanged.
 - **Maintenance Windows** (new section, inventory below): CRUD under `/api/v2/maintenance_windows` (underscore), distinct from the status page's hyphenated `/maintenance-windows/...` paths. Body: `name`, `description`, `start_date`, `start_time`, `end_date`, `end_time`, `workspace_id`, `alert_suppression`; create without `workspace_id` may leave the window inaccessible. A change links a window by its id (the change's `maintenance_window` field). The fetched copy of [S1] was cut off before this section and the Changes section, so field types, the list's params and the response key are unverified (from the changelog and the issue brief only).
-- **ITAM Software** (software models, installations, lifecycle) was also introduced; not reviewed here.
+- **ITAM Software** (software models, installations, lifecycle) was also introduced; reviewed on 2026-12-18, below.
+
+### December 2026 review (2026-12-18)
+
+[S1] re-read on 2026-12-18 (newest changelog entry still "November 2026"). Adds 15 ITAM software operations (7 reads, 5 writes, 3 deletes) and records two earlier changes the tables missed.
+
+- **ITAM Software** (new section, inventory below): software models, license keys, installations and lifecycles under `/api/v2/itam/`. ITAM only (signups after 2026-03-31). The single installation create/update `POST /api/v2/itam/software_installations` takes a **form-encoded** body, not JSON; `/bulk` takes a JSON array of the same records. Lifecycles list is one unpaged array. Deletes are permanent.
+- **Filter Primary Workspace** (October 2026): `GET /api/v2/workspaces?query="primary:true"` (or `false`; any other value is a 400 "expected format: primary:true/false"), FS and FSBT. Same path as the MSP Filter Clients. The primary workspace id is 2 unless an FSBT account moved to a Freshservice plan.
+- **Ticket embeds** (February 2026): View a Ticket takes `include=journey_requests` (journey request details) and `include=journey_data` (journey data fields across the forms mapped to the ticket).
+- **Legacy ticket approvals**: `POST /api/v2/tickets/[id]/approvals` is "planned for deprecation"; accounts with Parallel Approvals must use approval groups. Freshservice moved Pro accounts 1-9 Dec and Enterprise 10-17 Dec 2026, final deadline 2027-02-05 (Freshservice biannual updates notice).
 
 Claims marked **(inference)** are my own reasoning and are not documented. Check them against a sandbox before relying on them.
 
@@ -389,6 +398,7 @@ Added in the November 2026 changelog review; OAuth scopes and product tags not r
 | [View a Workspace / Client](https://api.freshservice.com/#view_a_workspace) | `GET` | `/api/v2/workspaces/[id]` | read | `freshservice.workspaces.view` | FS, FSBT, MSP |
 | [List All Workspaces / Clients](https://api.freshservice.com/#view_all_workspaces) | `GET` | `/api/v2/workspaces` | read | `freshservice.workspaces.view` | FS, FSBT, MSP |
 | [Filter Clients](https://api.freshservice.com/#filter_clients) | `GET` | `/api/v2/workspaces?query=[query]` | read | `freshservice.workspaces.view` | MSP |
+| [Filter Primary Workspace](https://api.freshservice.com/) | `GET` | `/api/v2/workspaces?query=[query]` | read | `freshservice.workspaces.view` | FS, FSBT |
 | [Update a Client](https://api.freshservice.com/#update_a_client) | `PUT` | `/api/v2/workspaces/[id]` | write | `freshservice.workspaces.edit` | MSP |
 | [Delete a Client](https://api.freshservice.com/#delete_a_client) | `DELETE` | `/api/v2/workspaces/[id]` | delete | `freshservice.workspaces.delete` | MSP |
 | [List All Client Fields](https://api.freshservice.com/#list_all_client_fields) | `GET` | `/api/v2/workspace_form_fields` | read | `freshservice.workspaces.form.view` | MSP |
@@ -551,6 +561,26 @@ Added in the November 2026 changelog review; OAuth scopes and product tags not r
 | [Update an asset by ID](https://api.freshservice.com/#update_an_asset_by_id_for_freshservice_itam) | `PUT` | `/api/v2/itam/assets/{id}/` | write | (none listed) | ITAM |
 | [Delete an asset](https://api.freshservice.com/#delete_an_asset_for_freshservice_itam) | `DELETE` | `/api/v2/itam/assets/{id}/` | delete | (none listed) | ITAM |
 | [Create or update custom field](https://api.freshservice.com/#create_or_update_custom_field_of_assets_for_freshservice_itam) | `PUT` | `/api/v2/itam/custom_fields/assets/` | write | (none listed) | ITAM |
+
+### ITAM software (Freshservice IT Asset Management)
+
+| Operation | Method | Path | Class | OAuth scope | Products |
+|---|---|---|---|---|---|
+| [Create or update software model](https://api.freshservice.com/) | `POST` | `/api/v2/itam/software_models` | write | (none listed) | ITAM |
+| [List all software models](https://api.freshservice.com/) | `GET` | `/api/v2/itam/software_models` | read | (none listed) | ITAM |
+| [Get a software model](https://api.freshservice.com/) | `GET` | `/api/v2/itam/software_models/{id}` | read | (none listed) | ITAM |
+| [Delete a software model](https://api.freshservice.com/) | `DELETE` | `/api/v2/itam/software_models/{id}` | delete (permanent) | (none listed) | ITAM |
+| [Create or update license key](https://api.freshservice.com/) | `POST` | `/api/v2/itam/software_models/license_keys` | write | (none listed) | ITAM |
+| [List all license keys](https://api.freshservice.com/) | `GET` | `/api/v2/itam/software_models/license_keys` | read | (none listed) | ITAM |
+| [Get a license key](https://api.freshservice.com/) | `GET` | `/api/v2/itam/software_models/license_keys/{id}` | read | (none listed) | ITAM |
+| [Delete a license key](https://api.freshservice.com/) | `DELETE` | `/api/v2/itam/software_models/license_keys/{id}` | delete (permanent) | (none listed) | ITAM |
+| [Create or update software installation](https://api.freshservice.com/) (form-encoded) | `POST` | `/api/v2/itam/software_installations` | write | (none listed) | ITAM |
+| [Bulk create or update software installations](https://api.freshservice.com/) | `POST` | `/api/v2/itam/software_installations/bulk` | write | (none listed) | ITAM |
+| [List all software installations](https://api.freshservice.com/) | `GET` | `/api/v2/itam/software_installations` | read | (none listed) | ITAM |
+| [Get a software installation](https://api.freshservice.com/) | `GET` | `/api/v2/itam/software_installations/{id}` | read | (none listed) | ITAM |
+| [Delete a software installation](https://api.freshservice.com/) | `DELETE` | `/api/v2/itam/software_installations/{id}` | delete (permanent) | (none listed) | ITAM |
+| [Create or update software lifecycle](https://api.freshservice.com/) | `POST` | `/api/v2/itam/software_lifecycles` | write | (none listed) | ITAM |
+| [List all software lifecycles](https://api.freshservice.com/) | `GET` | `/api/v2/itam/software_lifecycles` | read | (none listed) | ITAM |
 
 ### Purchase orders
 

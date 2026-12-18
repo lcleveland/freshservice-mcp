@@ -97,12 +97,15 @@ func registerTool(s *mcp.Server, d Deps, t Tool) error {
 			DestructiveHint: new(slices.ContainsFunc(views, func(v View) bool { return v.Destructive })),
 			OpenWorldHint:   new(true),
 		},
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in Input) (*mcp.CallToolResult, any, error) {
+	}, func(ctx context.Context, req *mcp.CallToolRequest, in Input) (*mcp.CallToolResult, any, error) {
 		i := slices.IndexFunc(views, func(v View) bool { return v.Action == in.Action })
 		if i < 0 {
 			return nil, nil, fmt.Errorf("action %q is not available on %s (available: %s)", in.Action, t.Name, strings.Join(names(views), ", "))
 		}
 		if views[i].write() {
+			if ask, err := d.askFirst(req, t.Name, views[i], in); ask != nil || err != nil {
+				return ask, nil, err
+			}
 			out, err := d.write(ctx, t.Name, views[i], in)
 			return nil, out, err
 		}

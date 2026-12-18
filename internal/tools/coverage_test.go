@@ -188,6 +188,7 @@ var refusedWrites = map[string]string{
 	"PUT /api/v2/service-catalog/shared-fields/{}":                                  "catalog item administration",
 	"POST /api/v2/service-catalog/shared-fields/{}/archive":                         "catalog item administration",
 	"POST /api/v2/service-catalog/shared-fields/{}/unarchive":                       "catalog item administration",
+	"POST /api/v2/itam/software_installations":                                      "takes a form-encoded body; freshservice_software.itam_upsert_installations sends the same records as JSON to /bulk",
 	"PUT /api/v2/itam/custom_fields/assets":                                         "custom field definitions are admin",
 	"PUT /api/v2/itam/custom_fields/cloudinfrastructures":                           "custom field definitions are admin",
 	"PUT /api/v2/itam/custom_fields/devices":                                        "custom field definitions are admin",

@@ -16,6 +16,7 @@ var coreTools = []Tool{
 		Description: "Freshservice workspaces (IT, HR, Facilities, ...). Every scoped tool takes workspace as an id, a name or \"all\"; without it the server uses its default workspace (see freshservice_status).",
 		Views: []View{
 			{Action: "list", Help: "workspaces the API key's agent can see, with primary and restricted flags.", Path: "/api/v2/workspaces", List: true},
+			{Action: "filter", Help: "workspaces matching query: primary:true (the primary workspace, whose id is not always 2) or primary:false.", Path: "/api/v2/workspaces", List: true, Filter: "query"},
 			{Action: "get", Help: "workspace id.", Path: "/api/v2/workspaces/{id}"},
 			{Action: "fields", Help: "workspace (client) form fields; MSP accounts only.", Path: "/api/v2/workspace_form_fields"},
 		}},
@@ -28,7 +29,7 @@ var coreTools = []Tool{
 				Path: "/api/v2/tickets", List: true, Brief: ticketBrief, WS: WSAll, AllNote: true, Defaults: map[string]string{"updated_since": "2000-01-01T00:00:00Z"}},
 			{Action: "filter", Help: "tickets matching query (fields: status, priority, group_id, agent_id, requester_id, type, source, tag, created_at, updated_at, due_by, fr_due_by, custom fields); returns total. Always newest first.",
 				Path: "/api/v2/tickets/filter", List: true, Filter: "query", Brief: ticketBrief, WS: WSAll, AllNote: true},
-			{Action: "get", Help: "ticket id in full; params include (conversations, requester, requested_for, stats, problem, assets, change, related_tickets).",
+			{Action: "get", Help: "ticket id in full; params include (conversations, requester, requested_for, stats, problem, assets, change, related_tickets, journey_requests, journey_data: the onboarding/offboarding journey behind the ticket and its form data). Each include costs an extra API credit.",
 				Path: "/api/v2/tickets/{id}", Link: "/helpdesk/tickets/{id}"},
 			{Action: "fields", Help: "ticket form fields, with the choices for status, priority, type and custom fields.", Path: "/api/v2/ticket_form_fields", WS: WSOne},
 			{Action: "activities", Help: "activity log of ticket id.", Path: "/api/v2/tickets/{id}/activities"},

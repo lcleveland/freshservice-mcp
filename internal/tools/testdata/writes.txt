@@ -28,6 +28,9 @@ DELETE /api/v2/itam/lifecycle_events/{}  # ITAM physical subtypes, devices, clou
 DELETE /api/v2/itam/physical-subtypes/{}  # ITAM physical subtypes, devices, cloud: delete: Delete a physical subtype
 DELETE /api/v2/itam/resource_relationships/{}  # ITAM physical subtypes, devices, cloud: delete: Delete a cloud resource relationship
 DELETE /api/v2/itam/resources/{}  # ITAM physical subtypes, devices, cloud: delete: Delete a cloud resource
+DELETE /api/v2/itam/software_installations/{}  # ITAM software (Freshservice IT Asset Management): delete: Delete a software installation
+DELETE /api/v2/itam/software_models/license_keys/{}  # ITAM software (Freshservice IT Asset Management): delete: Delete a license key
+DELETE /api/v2/itam/software_models/{}  # ITAM software (Freshservice IT Asset Management): delete: Delete a software model
 DELETE /api/v2/journeys/requests/{}  # Journeys: delete: Delete a Journey Request
 DELETE /api/v2/locations/{}  # Locations: delete: Delete a Location
 DELETE /api/v2/maintenance-windows/{}/status/pages/{}/maintenances/{}  # Status page: delete: Delete a maintenance from a maintenance window
@@ -108,6 +111,11 @@ POST /api/v2/itam/cloud_infrastructures  # ITAM physical subtypes, devices, clou
 POST /api/v2/itam/devices  # ITAM physical subtypes, devices, cloud: write: Create a device
 POST /api/v2/itam/physical-subtypes  # ITAM physical subtypes, devices, cloud: write: Create or update physical subtypes
 POST /api/v2/itam/resources  # ITAM physical subtypes, devices, cloud: write: Update a cloud resource
+POST /api/v2/itam/software_installations  # ITAM software (Freshservice IT Asset Management): write: Create or update software installation (form-encoded)
+POST /api/v2/itam/software_installations/bulk  # ITAM software (Freshservice IT Asset Management): write: Bulk create or update software installations
+POST /api/v2/itam/software_lifecycles  # ITAM software (Freshservice IT Asset Management): write: Create or update software lifecycle
+POST /api/v2/itam/software_models  # ITAM software (Freshservice IT Asset Management): write: Create or update software model
+POST /api/v2/itam/software_models/license_keys  # ITAM software (Freshservice IT Asset Management): write: Create or update license key
 POST /api/v2/journeys/requests  # Journeys: write: Create a Journey Request
 POST /api/v2/locations  # Locations: write: Create a Location
 POST /api/v2/maintenance-windows/{}/status/pages/{}/maintenances  # Status page: write: Create a maintenance from a maintenance window
