@@ -282,3 +282,69 @@ func TestAttachmentDownload(t *testing.T) {
 		t.Errorf("generic: %s %v", text, out)
 	}
 }
+
+// bigFormFields serves ticket form fields whose choices together pass
+// maxBytes, with category (and its nested choices) last. It records queries.
+func bigFormFields(seen *[]string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/v2/workspaces" {
+			jsonOK(w, `{"workspaces":[{"id":2,"name":"IT","primary":true}]}`)
+			return
+		}
+		*seen = append(*seen, r.URL.RawQuery)
+		big := strings.Repeat("x", 4000)
+		var items []string
+		for i := 1; i <= 30; i++ {
+			items = append(items, fmt.Sprintf(`{"id":%d,"name":"cf_%d","label":"L","choices":[{"value":"%s"}]}`, i, i, big))
+		}
+		items = append(items, `{"id":99,"name":"category","label":"Category","choices":[{"value":"Hardware","nested_options":[{"value":"Laptop"}]}]}`)
+		jsonOK(w, `{"ticket_fields":[`+strings.Join(items, ",")+`]}`)
+	}
+}
+
+func TestFormFieldsByName(t *testing.T) {
+	var seen []string
+	cs := session(t, nil, bigFormFields(&seen))
+
+	// Too big for one reply: the leading fields that fit, and the rest named.
+	out, isErr, text := call(t, cs, "freshservice_ticket", map[string]any{"action": "fields", "fields": "name,choices"})
+	tr, _ := out["_truncation"].(map[string]any)
+	got, _ := out["ticket_fields"].([]any)
+	if isErr || tr == nil || len(got) == 0 || len(got) >= 31 || tr["of"] != float64(31) || sizeOf(out) > maxBytes {
+		t.Fatalf("fallback: %d items, %v %s", len(got), tr, text)
+	}
+	if om, _ := tr["omitted"].([]any); len(om) != 31-len(got) || om[len(om)-1] != "category" {
+		t.Errorf("omitted = %v", tr["omitted"])
+	}
+
+	// params.name picks the field locally and is not sent to Freshservice.
+	seen = nil
+	_, isErr, text = call(t, cs, "freshservice_ticket", map[string]any{"action": "fields", "fields": "name,choices", "params": map[string]any{"name": "category"}})
+	want := `{"ticket_fields":[{"choices":[{"nested_options":[{"value":"Laptop"}],"value":"Hardware"}],"name":"category"}]}`
+	if isErr || text != want {
+		t.Fatalf("by name: %s", text)
+	}
+	if len(seen) != 1 || strings.Contains(seen[0], "name") {
+		t.Errorf("upstream query = %v", seen)
+	}
+}
+
+func TestGenericCapsWrappedArray(t *testing.T) {
+	var seen []string
+	cs := session(t, nil, bigFormFields(&seen))
+	out, isErr, text := call(t, cs, "freshservice_api", map[string]any{"method": "GET", "path": "/api/v2/ticket_form_fields"})
+	tr, _ := out["_truncation"].(map[string]any)
+	if got, _ := out["ticket_fields"].([]any); isErr || tr == nil || len(got) == 0 || tr["returned"] != float64(len(got)) {
+		t.Fatalf("generic: %d items, %v %s", len(got), tr, text)
+	}
+}
+
+func TestCapItemsFirstTooBig(t *testing.T) {
+	big := map[string]any{"name": "category", "choices": strings.Repeat("x", maxBytes)}
+	out := capBytes(map[string]any{"ticket_fields": []any{big, map[string]any{"name": "b"}}}).(map[string]any)
+	tr, _ := out["_truncation"].(map[string]any)
+	if got, _ := out["ticket_fields"].([]any); len(got) != 0 || tr["returned"] != 0 || tr["omitted"] != nil ||
+		fmt.Sprint(out["fields"]) != "[choices name]" || !strings.Contains(tr["note"].(string), "first item alone") {
+		t.Errorf("got %v", out)
+	}
+}

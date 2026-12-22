@@ -1,6 +1,7 @@
 package tools
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -121,6 +122,11 @@ func (d Deps) read(ctx context.Context, tool string, v View, in Input) (any, err
 		}
 		q.Set(v.Filter, fq)
 	}
+	var names []string
+	if v.ByName && q.Has("name") {
+		names = strings.Split(strings.Join(q["name"], ","), ",")
+		q.Del("name")
+	}
 	if v.List {
 		out, err := d.list(ctx, tool+"."+v.Action, v, path, q, in)
 		if err == nil && all && v.AllNote {
@@ -141,6 +147,9 @@ func (d Deps) read(ctx context.Context, tool string, v View, in Input) (any, err
 		return nil, err
 	}
 	out = unwrap(out)
+	if names != nil {
+		out = byName(out, names)
+	}
 	// A POST read pages by token with a fixed page size, so limit is applied
 	// here; the token would skip the items cut, so it is dropped with them.
 	if m, ok := out.(map[string]any); ok && v.Body && in.Limit > 0 {
@@ -432,16 +441,81 @@ func project(v any, fields []string) any {
 	return out
 }
 
-// capBytes stops one huge object from flooding the context.
+// byName keeps the items of a one-key wrapper like {"ticket_fields":[...]}
+// whose name is one of names.
+func byName(v any, names []string) any {
+	k, a, ok := wrapped(v)
+	if !ok {
+		return v
+	}
+	keep := []any{}
+	for _, x := range a {
+		m, _ := x.(map[string]any)
+		n, _ := m["name"].(string)
+		if n != "" && slices.ContainsFunc(names, func(s string) bool { return strings.EqualFold(strings.TrimSpace(s), n) }) {
+			keep = append(keep, x)
+		}
+	}
+	return map[string]any{k: keep}
+}
+
+// wrapped unpacks a one-key wrapper around an array, e.g. {"ticket_fields":[...]}.
+func wrapped(v any) (string, []any, bool) {
+	if m, ok := v.(map[string]any); ok && len(m) == 1 {
+		for k, x := range m {
+			a, ok := x.([]any)
+			return k, a, ok
+		}
+	}
+	return "", nil, false
+}
+
+// capBytes stops one huge object from flooding the context. A wrapped array
+// keeps the leading items that fit and names the rest.
 func capBytes(v any) any {
 	if sizeOf(v) <= maxBytes {
 		return v
+	}
+	if k, a, ok := wrapped(v); ok {
+		return capItems(k, a)
 	}
 	if m, ok := v.(map[string]any); ok {
 		return map[string]any{"_truncation": map[string]any{"note": "object too large to return (" + strconv.Itoa(sizeOf(v)) + " bytes); pass fields to pick the parts you need"},
 			"fields": sortedKeys(m)}
 	}
 	return map[string]any{"_truncation": map[string]any{"note": "result too large; pass fields or narrow the query"}}
+}
+
+// capItems returns the leading items of {k: a} that fit maxBytes, with a
+// _truncation note naming (by name, else id) the items left out.
+func capItems(k string, a []any) map[string]any {
+	build := func(n int) map[string]any {
+		var omitted []any
+		for _, x := range a[n:] {
+			m, _ := x.(map[string]any)
+			if id := cmp.Or(m["name"], m["id"]); id != nil {
+				omitted = append(omitted, id)
+			}
+		}
+		return map[string]any{k: a[:n], "_truncation": map[string]any{"returned": n, "of": len(a), "omitted": omitted,
+			"note": "result too large; pass fields to drop the parts you do not need, or narrow the query"}}
+	}
+	n, size := 0, 0
+	for n < len(a) && size+sizeOf(a[n])+1 <= maxBytes {
+		size += sizeOf(a[n]) + 1
+		n++
+	}
+	if n == 0 { // naming the first item would send the caller back to the same call
+		m, _ := a[0].(map[string]any)
+		return map[string]any{k: []any{}, "fields": sortedKeys(m), "_truncation": map[string]any{"returned": 0, "of": len(a),
+			"note": "the first item alone is " + strconv.Itoa(sizeOf(a[0])) + " bytes, over the limit; pass fields to drop parts of it"}}
+	}
+	out := build(n)
+	for n > 0 && sizeOf(out) > maxBytes { // the note itself takes room
+		n--
+		out = build(n)
+	}
+	return out
 }
 
 func sortedKeys(m map[string]any) []string {

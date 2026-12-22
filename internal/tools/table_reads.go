@@ -30,7 +30,7 @@ var readTools = []Tool{
 		Views: append([]View{
 			{Action: "list", Help: "problems, newest first.", Path: "/api/v2/problems", List: true, Brief: problemBrief, WS: WSAll, AllNote: true},
 			{Action: "get", Help: "problem id in full.", Path: "/api/v2/problems/{id}", Link: "/itil/problems/{id}"},
-			{Action: "fields", Help: "problem form fields and their choices.", Path: "/api/v2/problem_form_fields", WS: WSOne},
+			{Action: "fields", Help: "problem form fields and their choices. params name (comma-separated) returns only those fields.", Path: "/api/v2/problem_form_fields", WS: WSOne, ByName: true},
 		}, append(itilChildren("/api/v2/problems"), summaries(View{Path: "/api/v2/problems", ScanPath: "/api/v2/problems", WS: WSAll})...)...)},
 	{Name: "freshservice_change", Group: "itil", Title: "Changes and CABs",
 		Description: "Change requests, their approvals, notes, tasks and time entries, Change Advisory Boards, and maintenance windows. " +
@@ -40,7 +40,7 @@ var readTools = []Tool{
 			{Action: "filter", Help: "changes matching query (fields: status, priority, risk, change_type, agent_id, group_id, planned_start_date, planned_end_date, created_at, updated_at).",
 				Path: "/api/v2/changes", List: true, Filter: "query", Brief: changeBrief, WS: WSAll, AllNote: true},
 			{Action: "get", Help: "change id in full.", Path: "/api/v2/changes/{id}", Link: "/itil/changes/{id}"},
-			{Action: "fields", Help: "change form fields and their choices.", Path: "/api/v2/change_form_fields", WS: WSOne},
+			{Action: "fields", Help: "change form fields and their choices. params name (comma-separated) returns only those fields.", Path: "/api/v2/change_form_fields", WS: WSOne, ByName: true},
 			{Action: "approvals", Help: "approvals of change id.", Path: "/api/v2/changes/{id}/approvals", List: true},
 			{Action: "approval", Help: "approval params.approval_id of change id.", Path: "/api/v2/changes/{id}/approvals/{approval_id}"},
 			{Action: "approval_groups", Help: "approval groups of change id.", Path: "/api/v2/changes/{id}/approval-groups"},
@@ -56,7 +56,7 @@ var readTools = []Tool{
 			{Action: "filter", Help: "releases matching query (fields: status, priority, release_type, agent_id, group_id, planned_start_date, planned_end_date, created_at, updated_at).",
 				Path: "/api/v2/releases", List: true, Filter: "query", Brief: releaseBrief, WS: WSAll, AllNote: true},
 			{Action: "get", Help: "release id in full.", Path: "/api/v2/releases/{id}", Link: "/itil/releases/{id}"},
-			{Action: "fields", Help: "release form fields and their choices.", Path: "/api/v2/release_form_fields", WS: WSOne},
+			{Action: "fields", Help: "release form fields and their choices. params name (comma-separated) returns only those fields.", Path: "/api/v2/release_form_fields", WS: WSOne, ByName: true},
 			{Action: "pir_templates", Help: "post-incident report templates.", Path: "/api/v2/post-incident-reports/templates", List: true},
 			{Action: "pir_template", Help: "post-incident report template id.", Path: "/api/v2/post-incident-reports/templates/{id}"},
 		}, append(itilChildren("/api/v2/releases"), summaries(View{Path: "/api/v2/releases", Filter: "query", ScanPath: "/api/v2/releases", WS: WSAll})...)...)},
