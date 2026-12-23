@@ -64,6 +64,9 @@ func (d Deps) askFirst(req *mcp.CallToolRequest, tool string, v View, in Input) 
 			return nil, err
 		}
 		if r.Action == "accept" {
+			if r.Content["batch"] == true {
+				grantBatch(req, time.Now())
+			}
 			return nil, nil
 		}
 		return nil, fmt.Errorf("not sent: the user answered %q to %s %s", r.Action, tool, v.Action)
@@ -79,6 +82,9 @@ func (d Deps) askFirst(req *mcp.CallToolRequest, tool string, v View, in Input) 
 	if !d.Config.Allow[v.Capability] || strings.TrimSpace(in.Reason) == "" {
 		return nil, nil
 	}
+	if batched(req, time.Now()) {
+		return nil, nil
+	}
 	state, err := newState(req, time.Now())
 	if err != nil {
 		return nil, err
@@ -90,8 +96,11 @@ func (d Deps) askFirst(req *mcp.CallToolRequest, tool string, v View, in Input) 
 	msg := fmt.Sprintf("%s? %s %s on id %v. Reason: %s", what, tool, v.Action, in.ID, strings.TrimSpace(in.Reason))
 	return &mcp.CallToolResult{
 		InputRequests: mcp.InputRequestMap{goAhead: &mcp.ElicitParams{
-			Message:         msg,
-			RequestedSchema: &jsonschema.Schema{Type: "object", Properties: map[string]*jsonschema.Schema{}},
+			Message: msg,
+			RequestedSchema: &jsonschema.Schema{Type: "object", Properties: map[string]*jsonschema.Schema{
+				"batch": {Type: "boolean", Default: json.RawMessage("false"), Title: "Apply to the rest of this batch",
+					Description: "For 10 minutes, the same action, reason and settings on other records run without asking"},
+			}},
 		}},
 		RequestState: state,
 	}, nil
@@ -111,6 +120,39 @@ func callDigest(req *mcp.CallToolRequest) (string, error) {
 		return "", err
 	}
 	return req.Params.Name + "\x00" + string(b), nil
+}
+
+// batches holds the calls approved "for the rest of this batch", keyed by
+// tool and arguments without the target (id, confirm), until they expire.
+var batches = struct {
+	sync.Mutex
+	m map[string]time.Time
+}{m: map[string]time.Time{}}
+
+func batchKey(req *mcp.CallToolRequest) (string, bool) {
+	var args map[string]any
+	if json.Unmarshal(req.Params.Arguments, &args) != nil {
+		return "", false
+	}
+	delete(args, "id")
+	delete(args, "confirm")
+	b, err := json.Marshal(args)
+	return req.Params.Name + "\x00" + string(b), err == nil
+}
+
+func grantBatch(req *mcp.CallToolRequest, now time.Time) {
+	if k, ok := batchKey(req); ok {
+		batches.Lock()
+		batches.m[k] = now.Add(askTTL)
+		batches.Unlock()
+	}
+}
+
+func batched(req *mcp.CallToolRequest, now time.Time) bool {
+	k, ok := batchKey(req)
+	batches.Lock()
+	defer batches.Unlock()
+	return ok && now.Before(batches.m[k])
 }
 
 func sign(nonce, at, digest string) string {

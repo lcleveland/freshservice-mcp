@@ -186,3 +186,49 @@ func TestStateExpires(t *testing.T) {
 		t.Errorf("reordered keys: %v", err)
 	}
 }
+
+// Ticking "batch" lets the same call on other records through for askTTL;
+// any other argument still asks.
+func TestBatchApproval(t *testing.T) {
+	t.Cleanup(func() { batches.Lock(); batches.m = map[string]time.Time{}; batches.Unlock() })
+	f := &fakeWrites{}
+	srv := httptest.NewServer(http.HandlerFunc(f.handler))
+	t.Cleanup(srv.Close)
+	u, _ := url.Parse(srv.URL)
+	cfg := allow("ticket-replies", "soft-delete")
+	cfg.BaseURL, cfg.MaxRecords, cfg.MaxBuckets = u, 2000, 60
+	c := freshservice.New(u, "key", srv.Client(), nil)
+	c.Attempts, c.BaseDelay = 1, time.Millisecond
+	s := mcp.NewServer(&mcp.Implementation{Name: "test"}, nil)
+	Register(s, Deps{Client: c, Config: cfg})
+	asked := 0
+	st, ct := mcp.NewInMemoryTransports()
+	ctx := context.Background()
+	if _, err := s.Connect(ctx, st, nil); err != nil {
+		t.Fatal(err)
+	}
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "client"}, &mcp.ClientOptions{
+		ElicitationHandler: func(context.Context, *mcp.ElicitRequest) (*mcp.ElicitResult, error) {
+			asked++
+			return &mcp.ElicitResult{Action: "accept", Content: map[string]any{"batch": true}}, nil
+		}}).Connect(ctx, ct, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { cs.Close() })
+	reply := func(id int, body string) map[string]any {
+		return map[string]any{"action": "reply", "id": id, "reason": "r", "body": map[string]any{"body": body}}
+	}
+	for _, tc := range []struct {
+		args  map[string]any
+		asked int
+	}{
+		{reply(1, "x"), 1},
+		{reply(2, "x"), 1}, // other ticket, same reply: batched
+		{reply(3, "y"), 2}, // other body: asks
+	} {
+		if _, isErr, text := call(t, cs, "freshservice_ticket_write", tc.args); isErr || asked != tc.asked {
+			t.Errorf("%v: isErr=%v asked=%d %s", tc.args, isErr, asked, text)
+		}
+	}
+}
