@@ -204,7 +204,7 @@ var refusedWrites = map[string]string{
 }
 
 // TestWritesOnlyInWriteTools pins the contract a client permission rule
-// relies on (allow mcp__freshservice__*, ask mcp__freshservice__*_write):
+// relies on (allow the read tools by name, prompt on mcp__freshservice__*_write):
 // with every capability on, a tool not named *_write is read-only and offers
 // no write action, and every write action is on a *_write tool.
 func TestWritesOnlyInWriteTools(t *testing.T) {
@@ -220,8 +220,12 @@ func TestWritesOnlyInWriteTools(t *testing.T) {
 		}
 	}
 	offered := map[string]bool{}
+	var reads []string
 	for _, tl := range res.Tools {
 		w := strings.HasSuffix(tl.Name, "_write")
+		if !w {
+			reads = append(reads, tl.Name)
+		}
 		if tl.Annotations == nil || tl.Annotations.ReadOnlyHint == w {
 			t.Errorf("%s: ReadOnlyHint must be %v", tl.Name, !w)
 		}
@@ -250,4 +254,5 @@ func TestWritesOnlyInWriteTools(t *testing.T) {
 			t.Errorf("write %s is on no registered tool", k)
 		}
 	}
+	checkReadTools(t, reads)
 }

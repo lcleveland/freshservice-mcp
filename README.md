@@ -19,7 +19,7 @@ The server is read-only by default. Writes are turned on per **capability** (tic
 | ops | `freshservice_statuspage`, `freshservice_oncall`, `freshservice_alert`, `freshservice_journey` |
 | custom | `freshservice_custom_object` |
 
-Writes live on separate tools: each tool with write actions has a twin named `<tool>_write` (e.g. `freshservice_ticket_write`, `freshservice_api_write` for POST/PUT/PATCH) that carries only those actions and is registered only when one of their capabilities is on. Every tool not ending in `_write` is read-only, so a client can allow `mcp__freshservice__*` and ask on `mcp__freshservice__*_write`; a test holds this with every capability on.
+Writes live on separate tools: each tool with write actions has a twin named `<tool>_write` (e.g. `freshservice_ticket_write`, `freshservice_api_write` for POST/PUT/PATCH) that carries only those actions and is registered only when one of their capabilities is on. Every tool not ending in `_write` is read-only, so a client can allow the read tools and leave each `*_write` one to prompt; a test holds this with every capability on, and keeps `internal/tools/claude_read_tools.json`, the list the NixOS module allows, in step.
 
 Every tool takes an `action`: `list`, `get` and `filter` (a Freshservice query in `query`, e.g. `status:2 AND priority:>3`) where the API has them, plus named actions for sub-records. Lists:
 - return brief fields plus `custom_fields` unless you pass `fields`;
@@ -135,7 +135,7 @@ The module:
 - runs the service as a hardened DynamicUser (the VM test holds the `systemd-analyze security` exposure score under 3);
 - refuses a non-loopback listener without `bearerTokenFile`;
 - warns when `allowTicketReplies`, `allowApprovals` or `allowOps` is on;
-- installs a Claude Code managed-settings drop-in, `/etc/claude-code/managed-settings.d/freshservice-mcp.json`, that allows `mcp__freshservice__*` and asks before `mcp__freshservice__*_write` (turn off with `claudeCode.permissions = false`; set `claudeCode.serverName` if you added the server to Claude Code under another name).
+- installs a Claude Code managed-settings drop-in, `/etc/claude-code/managed-settings.d/freshservice-mcp.json`, that allows the read tools by name and leaves each `*_write` tool to Claude Code's normal prompt, where "don't ask again" allows it for good (turn off with `claudeCode.permissions = false`; set `claudeCode.serverName` if you added the server to Claude Code under another name).
 
 | Option | Default | Notes |
 |---|---|---|

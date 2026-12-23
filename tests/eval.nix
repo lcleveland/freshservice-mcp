@@ -132,8 +132,7 @@ in
         name:
         builtins.toJSON {
           permissions = {
-            allow = [ "mcp__${name}__*" ];
-            ask = [ "mcp__${name}__*_write" ];
+            allow = map (t: "mcp__${name}__${t}") (lib.importJSON ../internal/tools/claude_read_tools.json);
           };
         };
     in
