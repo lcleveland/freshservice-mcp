@@ -35,6 +35,8 @@ var moreWrites = map[string][]View{
 		View{Action: "restore", Help: "restore deleted problem id from trash.", Method: "PUT", Path: "/api/v2/problems/{id}/restore", Capability: "itil"}),
 	"freshservice_change": append(itilWrites("/api/v2/changes", "change"),
 		View{Action: "create_approval_groups", Help: "add approval groups to change id.", Method: "POST", Path: "/api/v2/changes/{id}/approval-groups", Capability: "itil", Body: true},
+		View{Action: "update_approval_group", Help: "change approval group params.group_id of change id; body: only the fields to change, of {name, approval_type, approver_ids, email_content}.", Method: "PUT",
+			Path: "/api/v2/changes/{id}/approval-groups/{group_id}", Capability: "itil", Body: true},
 		View{Action: "update_approval_chain", Help: "change the approval chain rule of change id; body {approval_chain_type}.", Method: "PUT",
 			Path: "/api/v2/changes/{id}/approval-chain-rule", Capability: "itil", Body: true},
 		View{Action: "cancel_approval", Help: "cancel approval params.approval_id of change id.", Method: "PUT", Path: "/api/v2/changes/{id}/approvals/{approval_id}", Capability: "itil",

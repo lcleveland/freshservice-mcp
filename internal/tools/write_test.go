@@ -139,6 +139,10 @@ func TestWriteGuards(t *testing.T) {
 	if s, _ := f.body["approval_status"].(map[string]any); isErr || f.path != "/api/v2/tickets/42/approvals/7" || s["id"] != float64(3) {
 		t.Errorf("cancel_approval: %s %s %v", text, f.path, f.body)
 	}
+	_, isErr, text = call(t, cs, "freshservice_ticket", map[string]any{"action": "update_approval_group", "id": 42, "reason": "r", "params": map[string]any{"group_id": 9}, "body": map[string]any{"approver_ids": []any{5}}})
+	if isErr || f.method != "PUT" || f.path != "/api/v2/tickets/42/approval-groups/9" || f.body["approver_ids"] == nil {
+		t.Errorf("update_approval_group: %s %s %s %v", text, f.method, f.path, f.body)
+	}
 	// The group itself rejects approval_status, so its pending approvals are cancelled instead.
 	out, isErr, text = call(t, cs, "freshservice_ticket", map[string]any{"action": "cancel_approval_group", "id": 42, "reason": "r", "params": map[string]any{"group_id": 9}})
 	if isErr || f.path != "/api/v2/tickets/42/approvals/1" || fmt.Sprint(out["cancelled_approvals"]) != "[1]" {

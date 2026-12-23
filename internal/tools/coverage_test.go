@@ -179,6 +179,7 @@ func neverExposed(op, note string) (string, bool) {
 }
 
 var refusedWrites = map[string]string{
+	"POST /api/v2/tickets/{}/approvals":                                             "legacy request approval, retired for approval groups (2027-02-05); use create_approval_groups",
 	"POST /api/v2/workspace":                                                        "workspace writes are admin (and MSP-only)",
 	"PUT /api/v2/workspaces/{}":                                                     "workspace writes are admin (and MSP-only)",
 	"POST /api/v2/ticket_fields/sources":                                            "ticket form configuration is admin",
