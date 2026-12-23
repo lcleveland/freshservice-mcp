@@ -10,7 +10,7 @@ The server is read-only by default. Writes are turned on per **capability** (tic
 
 | Group | Tools |
 |---|---|
-| core (always on) | `freshservice_status` (connection, workspaces, asset API and rate-limit probe), `freshservice_api` (any documented `/api/v2/` route, capability-gated), `freshservice_workspace`, `freshservice_ticket` (incidents and service requests, conversations, tasks, time entries, approvals, CSAT, emails, attachment download up to 44 KiB as base64), `freshservice_requester` (+ requester groups), `freshservice_agent` (+ agent groups, roles, delegation, account audit log), `freshservice_lookup` (departments, locations, business hours, SLA policies, canned responses) |
+| core (always on) | `freshservice_status` (connection, workspaces, asset API and rate-limit probe), `freshservice_api` (any documented `/api/v2/` GET route), `freshservice_workspace`, `freshservice_ticket` (incidents and service requests, conversations, tasks, time entries, approvals, CSAT, emails, attachment download up to 44 KiB as base64), `freshservice_requester` (+ requester groups), `freshservice_agent` (+ agent groups, roles, delegation, account audit log), `freshservice_lookup` (departments, locations, business hours, SLA policies, canned responses) |
 | itil | `freshservice_problem`, `freshservice_change` (+ CABs, maintenance windows), `freshservice_release` (+ post-incident report templates) |
 | assets | `freshservice_asset` (classic or ITAM, detected; relationships, asset types, ITAM devices and cloud), `freshservice_software` (+ ITAM software models, license keys, installations and lifecycles), `freshservice_contract` (+ contract and PO attachment download), `freshservice_procurement` (vendors, products, purchase orders) |
 | knowledge | `freshservice_solution`, `freshservice_announcement` |
@@ -18,6 +18,8 @@ The server is read-only by default. Writes are turned on per **capability** (tic
 | projects | `freshservice_project` (new-gen `/pm` and legacy) |
 | ops | `freshservice_statuspage`, `freshservice_oncall`, `freshservice_alert`, `freshservice_journey` |
 | custom | `freshservice_custom_object` |
+
+Writes live on separate tools: each tool with write actions has a twin named `<tool>_write` (e.g. `freshservice_ticket_write`, `freshservice_api_write` for POST/PUT/PATCH) that carries only those actions and is registered only when one of their capabilities is on. Every tool not ending in `_write` is read-only, so a client can allow `mcp__freshservice__*` and ask on `mcp__freshservice__*_write`; a test holds this with every capability on.
 
 Every tool takes an `action`: `list`, `get` and `filter` (a Freshservice query in `query`, e.g. `status:2 AND priority:>3`) where the API has them, plus named actions for sub-records. Lists:
 - return brief fields plus `custom_fields` unless you pass `fields`;
@@ -64,7 +66,7 @@ Why capabilities rather than create/update/delete flags: Freshservice's HTTP ver
 - `confirm` must equal the record's subject or name for: move workspace, requester merge, ticket trash, user deactivation and agent/requester conversion (email), an agent update carrying `roles`, a ticket update carrying `assets`, contract approve/reject, and every status page publish. A mismatch fails before anything is sent.
 - Replies and email collaboration (`ticket-replies`) and soft deletes ask the person first, through MCP elicitation, when the client supports it: the write is sent only if they accept. A client without elicitation gets `reason` and `confirm` alone, as before. This works on both MCP protocol versions (multi round-trip requests on 2026-07-28, a server-sent elicitation before it), so the stateful HTTP transport stays.
 - Writes act as the API key's agent and are never retried automatically: Freshservice writes have no idempotency key, so a retried reply is a second email.
-- `freshservice_api` routes every write through the same table as the curated tools, refuses routes it does not know and refuses `DELETE`. A test checks every documented write is either mapped to exactly one capability or refused with a reason.
+- `freshservice_api_write` routes every write through the same table as the curated tools, refuses routes it does not know and refuses `DELETE`. A test checks every documented write is either mapped to exactly one capability or refused with a reason.
 
 ## Configuration
 
@@ -132,7 +134,8 @@ The module:
 - passes secrets through systemd `LoadCredential`, so they never reach the Nix store, argv or the environment;
 - runs the service as a hardened DynamicUser (the VM test holds the `systemd-analyze security` exposure score under 3);
 - refuses a non-loopback listener without `bearerTokenFile`;
-- warns when `allowTicketReplies`, `allowApprovals` or `allowOps` is on.
+- warns when `allowTicketReplies`, `allowApprovals` or `allowOps` is on;
+- installs a Claude Code managed-settings drop-in, `/etc/claude-code/managed-settings.d/freshservice-mcp.json`, that allows `mcp__freshservice__*` and asks before `mcp__freshservice__*_write` (turn off with `claudeCode.permissions = false`; set `claudeCode.serverName` if you added the server to Claude Code under another name).
 
 | Option | Default | Notes |
 |---|---|---|
@@ -147,6 +150,7 @@ The module:
 | `user`, `group` | DynamicUser | |
 | `installCli` | `enable` | binary on PATH |
 | `extraArgs`, `environment` | | never put a secret here |
+| `claudeCode.permissions`, `claudeCode.serverName` | `true`, `freshservice` | Claude Code permission drop-in, installed with the service or CLI |
 
 To install only the CLI for stdio use on a workstation, set `services.freshservice-mcp.installCli = true;` and leave `enable` off. `overlays.default` provides `pkgs.freshservice-mcp`.
 

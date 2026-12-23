@@ -69,7 +69,7 @@ func TestReplyAsksTheUserFirst(t *testing.T) {
 	} {
 		f := &fakeWrites{}
 		cs, asked := elicitSession(t, tc.action, f.handler)
-		_, isErr, text := call(t, cs, "freshservice_ticket", reply)
+		_, isErr, text := call(t, cs, "freshservice_ticket_write", reply)
 		if sent := f.path == "/api/v2/tickets/42/reply"; sent != tc.sent || isErr == tc.sent {
 			t.Errorf("%q: sent=%v isErr=%v (%s)", tc.action, sent, isErr, text)
 		}
@@ -83,7 +83,7 @@ func TestReplyAsksTheUserFirst(t *testing.T) {
 	// the raw tool cannot skip the question
 	f := &fakeWrites{}
 	cs, asked := elicitSession(t, "decline", f.handler)
-	if _, isErr, _ := call(t, cs, "freshservice_api", map[string]any{"method": "POST", "path": "/api/v2/tickets/42/reply", "reason": "r", "body": map[string]any{"body": "x"}}); !isErr || f.path != "" || len(*asked) != 1 {
+	if _, isErr, _ := call(t, cs, "freshservice_api_write", map[string]any{"method": "POST", "path": "/api/v2/tickets/42/reply", "reason": "r", "body": map[string]any{"body": "x"}}); !isErr || f.path != "" || len(*asked) != 1 {
 		t.Errorf("freshservice_api reply: isErr=%v path=%q asked=%v", isErr, f.path, *asked)
 	}
 }
@@ -98,10 +98,10 @@ func TestArrayBodyIsSentBare(t *testing.T) {
 		jsonOK(w, `{}`)
 	})
 	items := []any{map[string]any{"software": "7-Zip", "device": "pc1"}}
-	if _, isErr, text := call(t, cs, "freshservice_software", map[string]any{"action": "itam_upsert_installations", "reason": "r", "body": map[string]any{"installations": items}}); isErr || len(got) != 1 {
+	if _, isErr, text := call(t, cs, "freshservice_software_write", map[string]any{"action": "itam_upsert_installations", "reason": "r", "body": map[string]any{"installations": items}}); isErr || len(got) != 1 {
 		t.Fatalf("bulk: %s %v", text, got)
 	}
-	if _, isErr, _ := call(t, cs, "freshservice_software", map[string]any{"action": "itam_upsert_installations", "reason": "r", "body": map[string]any{"installations": "x"}}); !isErr {
+	if _, isErr, _ := call(t, cs, "freshservice_software_write", map[string]any{"action": "itam_upsert_installations", "reason": "r", "body": map[string]any{"installations": "x"}}); !isErr {
 		t.Error("a non-array installations was sent")
 	}
 }
@@ -117,7 +117,7 @@ func TestAnswerIsBoundToTheCall(t *testing.T) {
 	}
 	ask := func(args map[string]any) string {
 		t.Helper()
-		res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "freshservice_ticket", Arguments: args})
+		res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "freshservice_ticket_write", Arguments: args})
 		if err != nil || !res.NeedsInput() || res.RequestState == "" {
 			t.Fatalf("expected a question: %v %+v", err, res)
 		}
@@ -126,7 +126,7 @@ func TestAnswerIsBoundToTheCall(t *testing.T) {
 	retry := func(args map[string]any, state string) (bool, string) {
 		t.Helper()
 		f.path = ""
-		res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "freshservice_ticket", Arguments: args, RequestState: state,
+		res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "freshservice_ticket_write", Arguments: args, RequestState: state,
 			InputResponses: mcp.InputResponseMap{goAhead: &mcp.ElicitResult{Action: "accept"}}})
 		if err != nil {
 			t.Fatal(err)

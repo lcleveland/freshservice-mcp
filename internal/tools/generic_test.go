@@ -41,21 +41,31 @@ func TestGenericAPI(t *testing.T) {
 		{map[string]any{"method": "GET", "path": "/api/v2/../v1/x"}, "/api/v2/ path"},
 	} {
 		sent = ""
-		_, isErr, text := call(t, cs, "freshservice_api", c.args)
+		tool := "freshservice_api_write"
+		if c.args["method"] == "GET" {
+			tool = "freshservice_api"
+		}
+		_, isErr, text := call(t, cs, tool, c.args)
 		if !isErr || !strings.Contains(text, c.want) || strings.HasPrefix(sent, "POST") || strings.HasPrefix(sent, "PUT") {
 			t.Errorf("%v: err=%v sent=%s %s", c.args, isErr, sent, text)
 		}
 	}
 	// DELETE is not even in the method enum; called anyway it is refused.
-	if _, isErr, _ := call(t, cs, "freshservice_api", map[string]any{"method": "DELETE", "path": "/api/v2/tickets/1"}); !isErr {
-		t.Error("DELETE accepted")
+	// Each tool also refuses the other's methods.
+	for tool, m := range map[string]string{"freshservice_api_write": "DELETE", "freshservice_api": "POST"} {
+		if _, isErr, _ := call(t, cs, tool, map[string]any{"method": m, "path": "/api/v2/tickets/1/notes", "reason": "r"}); !isErr || sent != "" {
+			t.Errorf("%s accepted %s", tool, m)
+		}
+	}
+	if _, isErr, _ := call(t, cs, "freshservice_api_write", map[string]any{"method": "GET", "path": "/api/v2/tickets/1/activities"}); !isErr {
+		t.Error("freshservice_api_write accepted GET")
 	}
 
-	_, isErr, text = call(t, cs, "freshservice_api", map[string]any{"method": "POST", "path": "/api/v2/tickets/1/notes", "reason": "triage", "body": map[string]any{"body": "x"}})
-	if isErr || sent != "POST /api/v2/tickets/1/notes?" || !strings.Contains(logs.String(), "tool=freshservice_api") {
+	_, isErr, text = call(t, cs, "freshservice_api_write", map[string]any{"method": "POST", "path": "/api/v2/tickets/1/notes", "reason": "triage", "body": map[string]any{"body": "x"}})
+	if isErr || sent != "POST /api/v2/tickets/1/notes?" || !strings.Contains(logs.String(), "tool=freshservice_api_write") {
 		t.Errorf("allowed write: %s %s %s", sent, text, logs.String())
 	}
-	_, isErr, text = call(t, cs, "freshservice_api", map[string]any{"method": "PUT", "path": "/api/v2/contracts/5", "params": map[string]any{"operation": "approve"}, "reason": "r", "confirm": "Dell support"})
+	_, isErr, text = call(t, cs, "freshservice_api_write", map[string]any{"method": "PUT", "path": "/api/v2/contracts/5", "params": map[string]any{"operation": "approve"}, "reason": "r", "confirm": "Dell support"})
 	if isErr || sent != "PUT /api/v2/contracts/5?operation=approve" {
 		t.Errorf("approve: %s %s", sent, text)
 	}

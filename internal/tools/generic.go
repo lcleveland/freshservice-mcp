@@ -24,41 +24,49 @@ type APIInput struct {
 	Confirm   string         `json:"confirm,omitempty" jsonschema:"writes that need it: the record's subject or name, exactly"`
 }
 
-// registerGeneric adds the escape hatch for anything the curated tools miss.
+// registerGeneric adds the escape hatch for anything the curated tools miss:
+// freshservice_api for GET, freshservice_api_write for POST, PUT and PATCH.
 // It cannot get round the capability gates: a write must match a write view
 // (method + path template) whose capability is on, and then runs through the
 // same write path, so reason, confirm and audit apply. Unknown write routes
-// and deletes are refused.
-func registerGeneric(s *mcp.Server, d Deps) error {
+// and deletes are refused. It returns how many tools it added.
+func registerGeneric(s *mcp.Server, d Deps, write bool) (int, error) {
 	schema, err := jsonschema.For[APIInput](nil)
 	if err != nil {
-		return err
+		return 0, err
 	}
-	schema.Properties["method"].Enum = []any{"GET", "POST", "PUT", "PATCH"}
-	schema.Properties["workspace"].Types = []string{"integer", "string"}
-	desc := "Call any documented Freshservice API v2 endpoint the curated freshservice_* tools do not cover. Prefer the curated tools: they page, trim and resolve workspaces for you.\n\n" +
-		"GET works on any documented read route. "
+	name, title, methods := "freshservice_api", "Freshservice API", []any{"GET"}
+	desc := "Call any documented Freshservice API v2 read (GET) route the curated freshservice_* tools do not cover. Prefer the curated tools: they page, trim and resolve workspaces for you."
 	on := d.Config.Enabled()
-	if len(on) == 0 {
-		desc += "Writes are disabled by the operator."
-		delete(schema.Properties, "body")
-		delete(schema.Properties, "reason")
-		delete(schema.Properties, "confirm")
-		delete(schema.Properties, "workspace")
-		schema.Properties["method"].Enum = []any{"GET"}
+	if write {
+		if len(on) == 0 {
+			return 0, nil
+		}
+		name, title, methods = "freshservice_api_write", "Freshservice API (writes)", []any{"POST", "PUT", "PATCH"}
+		schema.Properties["method"].Description = "POST, PUT or PATCH"
+		schema.Properties["workspace"].Types = []string{"integer", "string"}
+		desc = "Call a documented Freshservice API v2 write route the curated freshservice_*_write tools do not cover. Prefer the curated tools.\n\n" +
+			"Allowed only on documented write routes whose capability is enabled (" + strings.Join(on, ", ") + "); needs reason; never retried. DELETE is refused here."
 	} else {
-		desc += "Writes are allowed only on documented write routes whose capability is enabled (" + strings.Join(on, ", ") + "), need reason, and are never retried. DELETE is refused here."
+		schema.Properties["method"].Description = "GET"
+		for _, f := range []string{"body", "reason", "confirm", "workspace"} {
+			delete(schema.Properties, f)
+		}
 	}
+	schema.Properties["method"].Enum = methods
 	mcp.AddTool(s, &mcp.Tool{
-		Name:        "freshservice_api",
-		Title:       "Freshservice API",
+		Name:        name,
+		Title:       title,
 		Description: desc,
 		InputSchema: schema,
-		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: len(on) == 0, DestructiveHint: new(false), OpenWorldHint: new(true)},
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: !write, DestructiveHint: new(false), OpenWorldHint: new(true)},
 	}, func(ctx context.Context, req *mcp.CallToolRequest, in APIInput) (*mcp.CallToolResult, any, error) {
+		if m := strings.ToUpper(strings.TrimSpace(in.Method)); (m == http.MethodGet) == write {
+			return nil, nil, fmt.Errorf("%s does not take %s; use %s", name, m, map[bool]string{true: "freshservice_api", false: "freshservice_api_write"}[write])
+		}
 		return d.generic(ctx, req, in)
 	})
-	return nil
+	return 1, nil
 }
 
 func (d Deps) generic(ctx context.Context, req *mcp.CallToolRequest, in APIInput) (*mcp.CallToolResult, any, error) {
@@ -96,7 +104,7 @@ func (d Deps) genericCall(ctx context.Context, req *mcp.CallToolRequest, in APII
 		return capBytes(unwrap(out)), nil, nil
 	}
 	if method == http.MethodDelete {
-		return nil, nil, errors.New("DELETE is refused by freshservice_api; ticket trash and user deactivation are actions on the curated tools, under the soft-delete capability")
+		return nil, nil, errors.New("DELETE is refused by freshservice_api_write; ticket trash and user deactivation are actions on the curated tools, under the soft-delete capability")
 	}
 	for _, v := range d.routes() {
 		if !v.write() || v.method() != method || !matches(v.Path, path) || !fixedParams(v, q) {
@@ -106,11 +114,11 @@ func (d Deps) genericCall(ctx context.Context, req *mcp.CallToolRequest, in APII
 			return nil, nil, fmt.Errorf("%s %s needs the %s capability, which is disabled by the operator", method, path, v.Capability)
 		}
 		in2 := Input{Body: in.Body, Reason: in.Reason, Confirm: in.Confirm, Workspace: in.Workspace, ID: path}
-		if ask, err := d.askFirst(req, "freshservice_api", v, in2); ask != nil || err != nil {
+		if ask, err := d.askFirst(req, "freshservice_api_write", v, in2); ask != nil || err != nil {
 			return nil, ask, err
 		}
 		in2.ID = nil
-		out, err := d.writeAt(ctx, "freshservice_api", v, in2, path, q, matchVars(v.Path, path))
+		out, err := d.writeAt(ctx, "freshservice_api_write", v, in2, path, q, matchVars(v.Path, path))
 		return out, nil, err
 	}
 	return nil, nil, fmt.Errorf("%s %s is not a documented write route this server allows; it may be admin-only or a delete", method, path)

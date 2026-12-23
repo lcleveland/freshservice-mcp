@@ -124,6 +124,26 @@ in
         refute "/run/secrets/bearer" cmd
       '';
 
+  module-claude-code =
+    let
+      etc = name: extra: (evalModule (base extra)).environment.etc.${name} or null;
+      f = "claude-code/managed-settings.d/freshservice-mcp.json";
+      want =
+        name:
+        builtins.toJSON {
+          permissions = {
+            allow = [ "mcp__${name}__*" ];
+            ask = [ "mcp__${name}__*_write" ];
+          };
+        };
+    in
+    assert (etc f { }).text == want "freshservice" || throw "claude-code: default drop-in";
+    assert
+      (etc f { claudeCode.serverName = "fs"; }).text == want "fs" || throw "claude-code: serverName";
+    assert
+      etc f { claudeCode.permissions = false; } == null || throw "claude-code: permissions = false";
+    pkgs.runCommand "freshservice-mcp-claude-code" { } "touch $out";
+
   module-replies-warn = warns "replies-warn" {
     allowTicketReplies = true;
   } "allowTicketReplies is true";

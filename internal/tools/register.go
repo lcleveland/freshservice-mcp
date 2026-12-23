@@ -22,14 +22,19 @@ func Register(s *mcp.Server, d Deps) int {
 		d.Log = slog.New(slog.DiscardHandler)
 	}
 	registerStatus(s, d)
-	must("freshservice_api", registerGeneric(s, d))
-	n := 2
+	n := 1
+	for _, w := range []bool{false, true} {
+		k, err := registerGeneric(s, d, w)
+		must("freshservice_api", err)
+		n += k
+	}
 	for _, t := range Tools() {
 		if !d.Config.GroupOn(t.Group) {
 			continue
 		}
-		must(t.Name, registerTool(s, d, t))
-		n++
+		k, err := registerTool(s, d, t)
+		must(t.Name, err)
+		n += k
 	}
 	return n
 }

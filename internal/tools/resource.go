@@ -42,15 +42,35 @@ func (d Deps) views(t Tool) []View {
 	return vs
 }
 
-// registerTool enforces the capability flags three times: the action enum
+// registerTool adds t as two tools sharing one table: t.Name with the read
+// actions and t.Name+"_write" with the write actions, so a client can allow
+// every read and still be asked before every write. It returns how many it
+// added.
+func registerTool(s *mcp.Server, d Deps, t Tool) (int, error) {
+	views := d.views(t)
+	reads := slices.DeleteFunc(slices.Clone(views), View.write)
+	writes := slices.DeleteFunc(views, func(v View) bool { return !v.write() })
+	n := 0
+	for _, p := range []struct {
+		name  string
+		views []View
+	}{{t.Name, reads}, {t.Name + "_write", writes}} {
+		if len(p.views) == 0 {
+			continue
+		}
+		if err := addTool(s, d, t, p.name, p.views); err != nil {
+			return n, err
+		}
+		n++
+	}
+	return n, nil
+}
+
+// addTool enforces the capability flags three times: the action enum
 // omits disabled actions, the description never mentions them, and the
 // handler refuses them. Only the last is load-bearing; the first two stop the
 // model trying.
-func registerTool(s *mcp.Server, d Deps, t Tool) error {
-	views := d.views(t)
-	if len(views) == 0 {
-		return nil
-	}
+func addTool(s *mcp.Server, d Deps, t Tool, name string, views []View) error {
 	schema, err := jsonschema.For[Input](nil)
 	if err != nil {
 		return err
@@ -72,7 +92,12 @@ func registerTool(s *mcp.Server, d Deps, t Tool) error {
 		}
 	}
 	writes := slices.ContainsFunc(views, View.write)
-	if !writes {
+	if writes {
+		// writes never page or trim their output
+		for _, f := range []string{"fields", "cursor", "limit"} {
+			delete(schema.Properties, f)
+		}
+	} else {
 		delete(schema.Properties, "reason")
 	}
 	if !slices.ContainsFunc(views, func(v View) bool { return v.Body }) {
@@ -87,9 +112,13 @@ func registerTool(s *mcp.Server, d Deps, t Tool) error {
 		schema.Properties["workspace"].Types = []string{"integer", "string"}
 	}
 
+	title := t.Title
+	if writes {
+		title += " (writes)"
+	}
 	mcp.AddTool(s, &mcp.Tool{
-		Name:        t.Name,
-		Title:       t.Title,
+		Name:        name,
+		Title:       title,
 		Description: t.Description + help(views),
 		InputSchema: schema,
 		Annotations: &mcp.ToolAnnotations{
@@ -100,20 +129,20 @@ func registerTool(s *mcp.Server, d Deps, t Tool) error {
 	}, func(ctx context.Context, req *mcp.CallToolRequest, in Input) (*mcp.CallToolResult, any, error) {
 		i := slices.IndexFunc(views, func(v View) bool { return v.Action == in.Action })
 		if i < 0 {
-			return nil, nil, fmt.Errorf("action %q is not available on %s (available: %s)", in.Action, t.Name, strings.Join(names(views), ", "))
+			return nil, nil, fmt.Errorf("action %q is not available on %s (available: %s)", in.Action, name, strings.Join(names(views), ", "))
 		}
 		if views[i].write() {
-			if ask, err := d.askFirst(req, t.Name, views[i], in); ask != nil || err != nil {
+			if ask, err := d.askFirst(req, name, views[i], in); ask != nil || err != nil {
 				return ask, nil, err
 			}
-			out, err := d.write(ctx, t.Name, views[i], in)
+			out, err := d.write(ctx, name, views[i], in)
 			return nil, out, err
 		}
 		if views[i].Summary != "" {
-			out, err := d.summary(ctx, t.Name, views[i], in)
+			out, err := d.summary(ctx, name, views[i], in)
 			return nil, out, err
 		}
-		out, err := d.read(ctx, t.Name, views[i], in)
+		out, err := d.read(ctx, name, views[i], in)
 		return nil, out, err
 	})
 	return nil
@@ -125,9 +154,10 @@ func help(views []View) string {
 	for _, v := range views {
 		b.WriteString("\n- " + v.Action + ": " + v.Help)
 	}
-	b.WriteString("\n\nLists return brief items plus custom_fields (pass fields for others) and next_cursor when there is more; pass it back as cursor.")
 	if slices.ContainsFunc(views, View.write) {
-		b.WriteString(" Writes require reason (audit-logged) and are never retried automatically. Creating a workspace-scoped record requires workspace.")
+		b.WriteString("\n\nWrites require reason (audit-logged) and are never retried automatically. Creating a workspace-scoped record requires workspace.")
+	} else {
+		b.WriteString("\n\nLists return brief items plus custom_fields (pass fields for others) and next_cursor when there is more; pass it back as cursor.")
 	}
 	return b.String()
 }

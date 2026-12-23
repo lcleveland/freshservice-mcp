@@ -63,7 +63,7 @@ func (d Deps) writeAt(ctx context.Context, tool string, v View, in Input, path s
 	if v.Action == "cancel_approval_group" {
 		return d.cancelGroup(ctx, tool, v, in, path, q)
 	}
-	if v.Create && v.WS != WSNone && !(tool == "freshservice_api" && has(body, "workspace_id")) {
+	if v.Create && v.WS != WSNone && !(tool == "freshservice_api_write" && has(body, "workspace_id")) {
 		if body, err = d.createWorkspace(ctx, v, in, body); err != nil {
 			return nil, err
 		}

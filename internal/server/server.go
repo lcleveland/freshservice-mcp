@@ -33,7 +33,7 @@ func instructions(cfg *config.Config) string {
 	if cfg.Allow["soft-delete"] {
 		del = "Nothing is permanently deleted: soft-delete only trashes tickets and deactivates users, and each can be undone (restore, reactivate)."
 	}
-	return s + "Enabled write capabilities: " + strings.Join(on, ", ") + ". Writes act as the API key's agent; every write needs a reason, which is audit-logged, and none is retried automatically. " +
+	return s + "Enabled write capabilities: " + strings.Join(on, ", ") + ". Writes are only on the *_write tools (freshservice_ticket_write, ...); the other tools only read. Writes act as the API key's agent; every write needs a reason, which is audit-logged, and none is retried automatically. " +
 		del + " Confirm with the user before anything they would not expect, above all replies that email a requester."
 }
 

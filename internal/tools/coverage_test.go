@@ -3,9 +3,11 @@ package tools
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"net/http"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -189,7 +191,7 @@ var refusedWrites = map[string]string{
 	"PUT /api/v2/service-catalog/shared-fields/{}":                                  "catalog item administration",
 	"POST /api/v2/service-catalog/shared-fields/{}/archive":                         "catalog item administration",
 	"POST /api/v2/service-catalog/shared-fields/{}/unarchive":                       "catalog item administration",
-	"POST /api/v2/itam/software_installations":                                      "takes a form-encoded body; freshservice_software.itam_upsert_installations sends the same records as JSON to /bulk",
+	"POST /api/v2/itam/software_installations":                                      "takes a form-encoded body; freshservice_software_write.itam_upsert_installations sends the same records as JSON to /bulk",
 	"PUT /api/v2/itam/custom_fields/assets":                                         "custom field definitions are admin",
 	"PUT /api/v2/itam/custom_fields/cloudinfrastructures":                           "custom field definitions are admin",
 	"PUT /api/v2/itam/custom_fields/devices":                                        "custom field definitions are admin",
@@ -199,4 +201,53 @@ var refusedWrites = map[string]string{
 	"POST /api/v2/maintenance-windows/{}/status/pages/{}/maintenances/{}/updates":   "status page publishing needs confirm, and a maintenance window has no readable record to confirm against; publish from the change",
 	"PUT /api/v2/maintenance-windows/{}/status/pages/{}/maintenances/{}":            "status page publishing needs confirm, and a maintenance window has no readable record to confirm against; publish from the change",
 	"PUT /api/v2/maintenance-windows/{}/status/pages/{}/maintenances/{}/updates/{}": "status page publishing needs confirm, and a maintenance window has no readable record to confirm against; publish from the change",
+}
+
+// TestWritesOnlyInWriteTools pins the contract a client permission rule
+// relies on (allow mcp__freshservice__*, ask mcp__freshservice__*_write):
+// with every capability on, a tool not named *_write is read-only and offers
+// no write action, and every write action is on a *_write tool.
+func TestWritesOnlyInWriteTools(t *testing.T) {
+	cs := session(t, allow(config.Capabilities...), nil)
+	res, err := cs.ListTools(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	isWrite := map[string]bool{} // tool.action
+	for _, tl := range Tools() {
+		for _, v := range tl.Views {
+			isWrite[tl.Name+"."+v.Action] = v.write()
+		}
+	}
+	offered := map[string]bool{}
+	for _, tl := range res.Tools {
+		w := strings.HasSuffix(tl.Name, "_write")
+		if tl.Annotations == nil || tl.Annotations.ReadOnlyHint == w {
+			t.Errorf("%s: ReadOnlyHint must be %v", tl.Name, !w)
+		}
+		b, _ := json.Marshal(tl.InputSchema)
+		var s struct {
+			Properties map[string]struct {
+				Enum []string `json:"enum"`
+			} `json:"properties"`
+		}
+		json.Unmarshal(b, &s)
+		base := strings.TrimSuffix(tl.Name, "_write")
+		for _, a := range s.Properties["action"].Enum {
+			offered[base+"."+a] = true
+			if isWrite[base+"."+a] != w {
+				t.Errorf("%s offers %s (write=%v)", tl.Name, a, isWrite[base+"."+a])
+			}
+		}
+		if base == "freshservice_api" {
+			if m := s.Properties["method"].Enum; slices.Contains(m, "GET") == w {
+				t.Errorf("%s methods %v", tl.Name, m)
+			}
+		}
+	}
+	for k, w := range isWrite {
+		if w && !offered[k] {
+			t.Errorf("write %s is on no registered tool", k)
+		}
+	}
 }
